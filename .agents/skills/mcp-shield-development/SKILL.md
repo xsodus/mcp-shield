@@ -1,0 +1,27 @@
+---
+name: mcp-shield-development
+description: Implement MCP Shield plan checkboxes in the mcp-shield repository. Use for feature or bug-fix work that follows MCP_SHIELD_ACTION_PLAN.md, with TDD, one commit per checkbox, and manual test evidence in feature pull requests.
+---
+
+# Develop MCP Shield
+
+Use this workflow in the `mcp-shield` repository. Read the current plan and start from the latest remote `main` before implementing.
+
+## Start from main
+
+1. Check `git status --short --branch` and identify the remote that tracks `main`. In a clean checkout, switch to `main` and run `git pull --ff-only origin main`. Confirm local `main` matches `origin/main`. If the checkout has local work or main has diverged, preserve it. Fetch the remote and use a separate worktree based on the fetched `origin/main`.
+2. Read `AGENT.md` and `MCP_SHIELD_ACTION_PLAN.md` from the updated base. Match the request to the plan's unchecked tasks and confirm their prerequisites. For open-ended work, start with the earliest eligible checkbox. Use its acceptance criteria to define what your branch will deliver.
+3. Create a branch such as `codex/f01-cli-scaffold` from the verified base. A branch may cover multiple related checkboxes that together make a coherent feature.
+
+## Implement and commit one checkbox at a time
+
+4. Apply TDD. Write the smallest automated test for the checkbox's observable behavior. Run it and confirm it fails because the behavior is missing or wrong. Implement the minimum needed to pass, rerun the test, then refactor with the test green. For initial scaffolding or a tooling change, use the relevant executable acceptance check as the failing-first check. Record the failure and passing command.
+5. Verify the checkbox's acceptance criteria through the applicable CLI, workflow, or packaged entry point. Use synthetic credentials and disposable client profiles. Check off the task and record its evidence in the plan only after the criteria pass. Leave any blocked checkbox open and record the blocker.
+6. Make exactly one commit for each completed checkbox. Include its tests, implementation, and plan update in that commit. Put the task ID in the message, for example `F01 Add the CLI package scaffold`. Review the staged diff and keep unrelated edits out.
+
+## Verify the feature and open a PR
+
+7. When the branch completes an independently reviewable feature or plan milestone, run the full checks documented in `README.md`. Once scaffolded, these are `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e`. Fix failures and rerun the affected checks. Report missing checks explicitly and keep any required test gate open until it passes.
+8. Manually exercise the feature from its normal entry point on the branch's final commit. For a CLI feature, run the built CLI or install the tarball when the plan requires it. Capture the commit SHA, environment, commands or actions, expected result, observed result, and pass or fail. Keep output free of credentials and private MCP data. If a required manual check cannot run, record the reason and leave its acceptance gate open.
+9. Once a substantial feature is complete, push the branch and open a PR against `main` when authorized. Put the manual test results in a **Manual verification** section of the PR body. Include the completed plan IDs, automated check results and CI links, and any sanitized evidence link. If a PR already exists for the branch, update it with the results.
+10. Merge only when authorized and every required automated test, CI check, and applicable manual acceptance check has passed on the latest PR commit. Use a merge method that preserves the per-checkbox commits. If the branch changes after verification, rerun the affected checks and refresh the PR evidence before merge.
