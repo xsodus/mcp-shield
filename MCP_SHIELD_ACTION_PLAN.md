@@ -135,3 +135,7 @@ Next: extend supported schema/content types with negative cases, then implement 
 ### Tool error result follow-up
 
 The SDK-pinned CallToolResult contract permits isError with text content. The production path now sanitizes supported text-only tool errors and preserves isError. Structured content attached to an error is explicitly rejected as unsupported and returns only the generic correlated error. The prior SDK regression timed out because the synthetic server used const for result, then assigned it for the tool-error scenario. The bounded CLI reproducer confirmed tools/list succeeded and the fixture crashed before tools/call. After changing result to let and separating scenarios, `node tests/e2e/tool-error.e2e.mjs` passes. Full npm ci, lint, typecheck, 12 unit tests, build and 14 E2E tests pass.
+
+### C02 planner foundation
+
+Added a pure injected-tokenizer planner that validates UTF-16-safe token boundaries, counts the exact rendered prompt for every candidate window, shrinks to fit output/safety reserves, applies bounded overlap and emits ordered windows with absolute field offsets. Unit coverage uses deterministic per-codepoint boundaries and mixed Thai/English plus emoji, prompt overhead, too-small budget and final source edge. This verifies planner invariants only. C02 remains open until connected to the exact active model tokenizer/template and each rendered prompt is verified on runtime. No inference, qualification, or production path is enabled.
