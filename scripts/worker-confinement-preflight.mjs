@@ -11,8 +11,14 @@ const timeout = 3000;
 const env = { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' };
 const toy = fileURLToPath(new URL('./worker-confinement-toy.mjs', import.meta.url));
 const currentIds = process.getuid?.() === undefined || process.geteuid?.() === undefined
+  || process.getgid?.() === undefined || process.getegid?.() === undefined
   ? undefined
-  : { uid: process.getuid(), euid: process.geteuid() };
+  : {
+    uid: process.getuid(),
+    euid: process.geteuid(),
+    gid: process.getgid(),
+    egid: process.getegid(),
+  };
 const linuxX64 = platform() === 'linux' && arch() === 'x64';
 
 function report(name, value) {
@@ -36,8 +42,16 @@ function findExecutable(name) {
 
 function safeToProbe() {
   if (!linuxX64 || currentIds === undefined || currentIds.uid === 0
-    || currentIds.uid !== currentIds.euid) return false;
+    || currentIds.uid !== currentIds.euid || currentIds.gid !== currentIds.egid) return false;
   try {
+    const status = readFileSync('/proc/self/status', 'utf8');
+    const noNewPrivileges = status.match(/^NoNewPrivs:\s+(\d+)$/m)?.[1];
+    const capPrm = status.match(/^CapPrm:\s+([0-9a-f]+)$/m)?.[1];
+    const capEff = status.match(/^CapEff:\s+([0-9a-f]+)$/m)?.[1];
+    const capAmb = status.match(/^CapAmb:\s+([0-9a-f]+)$/m)?.[1];
+    if (noNewPrivileges !== '1' || capPrm === undefined || capEff === undefined || capAmb === undefined
+      || BigInt(`0x${capPrm}`) !== 0n || BigInt(`0x${capEff}`) !== 0n
+      || BigInt(`0x${capAmb}`) !== 0n) return false;
     const interpreterMode = statSync(process.execPath).mode;
     return (interpreterMode & 0o6000) === 0;
   } catch {
@@ -78,7 +92,7 @@ function run(executable, args, childEnv) {
 
 report('host_linux_x64', linuxX64 ? 'AVAILABLE' : 'UNAVAILABLE');
 const safe = safeToProbe();
-report('non_privileged_probe_context', safe ? 'AVAILABLE' : 'UNAVAILABLE');
+report('no_new_privs_unprivileged_context', safe ? 'AVAILABLE' : 'UNAVAILABLE');
 const childEnv = safe ? namespaceEnvironment() : undefined;
 const interpreter = process.execPath;
 const userNs = findExecutable('unshare');

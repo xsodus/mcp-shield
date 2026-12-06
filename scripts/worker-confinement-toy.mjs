@@ -26,7 +26,7 @@ function bubblewrapCheck() {
     rootWritable = true;
     closeSync(descriptor);
   } catch (error) {
-    if (error?.code !== 'EROFS' && error?.code !== 'EACCES') return false;
+    if (error?.code !== 'EROFS') return false;
   } finally {
     if (rootWritable) {
       try { unlinkSync(rootProbe); } catch { rootCleanupSucceeded = false; }

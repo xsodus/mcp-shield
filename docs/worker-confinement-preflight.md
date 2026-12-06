@@ -13,9 +13,11 @@ namespace identities differ from the caller and that the user mapping is the
 expected single-UID mapping. Under Bubblewrap it also attempts a disposable
 root write (which must be denied), verifies `/tmp` is a writable tmpfs, and
 checks the exact probe environment allowlist. The probes have a three-second
-timeout, no shell, discarded child output, and fixed arguments. Setuid/setgid
-helpers and elevated execution contexts are refused. The check reads only the
-kernel seccomp action list and cgroup v2 controller names. It makes no network
+timeout, no shell, discarded child output, and fixed arguments. Probes run only
+when the parent already has `no_new_privs`, matching real/effective user and
+group IDs, and zero effective, permitted, and ambient capabilities. Setuid/
+setgid helpers are also refused. The check reads only the kernel seccomp action
+list and cgroup v2 controller names. It makes no network
 requests, does not process a model or request, does not modify host settings,
 and never falls back to an unconfined process.
 
@@ -34,12 +36,13 @@ F03, W01, and S01 open and keep protected activation disconnected.
 ## Bo's separate Cloud end-to-end check
 
 On a Linux x64 Cloud host, Bo should run the single command above from the
-reviewed PR head. Expected result when namespace behavior cannot be established:
-the corresponding probe prints `UNAVAILABLE`, the final result remains
-`BLOCKED`, and the command exits 1 without launching any worker. Even `PASS` on
-both toy probes still leaves `NOT_VERIFIED`; the owner must then supply a
-capable isolated host and verify the release launcher against the F03 checklist
-before any gate can close. This command alone can never pass F03.
+reviewed PR head. If the host lacks the required preconfigured `no_new_privs`
+context, the safety precondition prints `UNAVAILABLE` and neither behavioral
+probe runs. If namespace behavior cannot be established, the corresponding
+probe prints `UNAVAILABLE`. In either case the result remains `BLOCKED`, the
+command exits 1, and no worker launches. Even `PASS` on both toy probes still
+leaves `NOT_VERIFIED`; the owner must verify the release launcher against the
+F03 checklist before any gate can close. This command alone can never pass F03.
 
 ## Remaining F03 evidence required from the owner
 
