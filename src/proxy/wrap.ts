@@ -33,9 +33,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   child.stderr.resume();
   let generation = 0;
+  let initialized = false;
   let catalog: Map<string, OutputSchema | undefined> | undefined;
   let catalogMode: Settings['mode'] | undefined;
-  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings }>();
+  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings; cancelled: boolean }>();
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -55,9 +56,53 @@ export async function wrap(command: string, args: string[], state = new StateSto
     for await (const frame of acceptedFrames(process.stdin, initial.limits.maxFrameBytes)) {
       const request: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof request !== 'object' || request === null || Array.isArray(request)) throw new Error('Invalid client message');
+      if (!('id' in request)) {
+        const notification = request as { jsonrpc?: unknown; method?: unknown; params?: unknown };
+        if (notification.jsonrpc !== '2.0') throw new Error('Unsupported client notification');
+        if (notification.method === 'notifications/initialized') {
+          if (!initialized || Object.keys(request).some(key => key !== 'jsonrpc' && key !== 'method' && key !== 'params') ||
+              (notification.params !== undefined && (typeof notification.params !== 'object' || notification.params === null ||
+                Array.isArray(notification.params) || Object.keys(notification.params).length !== 0))) {
+            throw new Error('Invalid initialized notification');
+          }
+          if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
+            await new Promise<void>((resolve, reject) => {
+              child.stdin.once('drain', resolve);
+              child.stdin.once('error', reject);
+            });
+          }
+          continue;
+        }
+        if (notification.method !== 'notifications/cancelled' ||
+            typeof notification.params !== 'object' || notification.params === null || Array.isArray(notification.params) ||
+            Object.keys(request).some(key => key !== 'jsonrpc' && key !== 'method' && key !== 'params')) {
+          throw new Error('Unsupported client notification');
+        }
+        const params = notification.params as { requestId?: unknown; reason?: unknown };
+        if (Object.keys(params).some(key => key !== 'requestId' && key !== 'reason') ||
+            (params.requestId !== undefined && typeof params.requestId !== 'string' &&
+              (typeof params.requestId !== 'number' || !Number.isSafeInteger(params.requestId))) ||
+            (params.reason !== undefined && typeof params.reason !== 'string')) {
+          throw new Error('Invalid cancellation notification');
+        }
+        const cancelled = params.requestId === undefined ? undefined : pending.get(JSON.stringify(params.requestId));
+        // JSON-RPC cancellation is advisory. Ignore a valid notification that
+        // does not identify a currently pending client request.
+        if (cancelled !== undefined) {
+          if (cancelled.method === 'initialize') throw new Error('Initialization cannot be cancelled');
+          cancelled.cancelled = true;
+          if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
+            await new Promise<void>((resolve, reject) => {
+              child.stdin.once('drain', resolve);
+              child.stdin.once('error', reject);
+            });
+          }
+        }
+        continue;
+      }
       if ('id' in request) {
         const id = request.id;
-        if ((typeof id !== 'string' && typeof id !== 'number') || pending.size >= 1024) throw new Error('Invalid client ID');
+        if ((typeof id !== 'string' && (typeof id !== 'number' || !Number.isSafeInteger(id))) || pending.size >= 1024) throw new Error('Invalid client ID');
         const key = JSON.stringify(id);
         if (pending.has(key)) throw new Error('Duplicate client ID');
         if (!('method' in request) || typeof request.method !== 'string' || !('jsonrpc' in request) || request.jsonrpc !== '2.0') throw new Error('Invalid request');
@@ -69,7 +114,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         const params = 'params' in request ? request.params : null;
         const name = params && typeof params === 'object' && 'name' in params && typeof params.name === 'string' ? params.name : '';
         const eligible = generation === 0 || (catalogMode === settings.mode && catalog?.has(name) === true);
-        pending.set(key, { id, method: request.method, name, generation, eligible, settings });
+        pending.set(key, { id, method: request.method, name, generation, eligible, settings, cancelled: false });
       }
       if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
@@ -94,6 +139,9 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
       pending.delete(key);
+      // A cancellation request does not prove that the upstream stopped. Keep
+      // the ID pending until its frame arrives, then discard the late payload.
+      if (entry.cancelled) continue;
       const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
@@ -125,6 +173,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           catalog = nextCatalog;
           catalogMode = current.mode;
         }
+        if (entry.method === 'initialize' && typeof outgoing === 'object' && outgoing !== null && 'result' in outgoing) initialized = true;
         process.stdout.write(encoded);
       };
       if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
