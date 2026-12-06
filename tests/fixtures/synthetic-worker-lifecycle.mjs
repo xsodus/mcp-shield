@@ -21,7 +21,11 @@ function waitForClose(child, state, budgetMs) {
 
 export async function stopSyntheticFixture(child) {
   const state = states.get(child);
-  if (!state || !state.spawned || state.closed) return;
+  if (!state || state.closed || state.spawnFailed) return;
+  if (!state.spawned) {
+    if (state.pendingLateSpawn) throw new Error('Synthetic worker spawn status is unresolved safely.');
+    return;
+  }
   try { child.kill('SIGTERM'); } catch { /* sanitized fallback below */ }
   try { await waitForClose(child, state, 500); return; } catch { /* escalate once */ }
   if (state.closed) return;
@@ -53,13 +57,14 @@ export function startSyntheticFixture(endpoint, mode, {
       return;
     }
 
-    const state = { spawned: false, closed: false, failed: false };
+    const state = { spawned: false, closed: false, failed: false, spawnFailed: false, pendingLateSpawn: false };
     states.set(child, state);
     const reportCleanupFailure = () => {
       try { onCleanupError(new Error(EXIT_FAILURE)); } catch { /* owner callbacks must not leak diagnostics */ }
     };
     const onLateSpawn = () => {
       state.spawned = true;
+      state.pendingLateSpawn = false;
       void stopSyntheticFixture(child).catch(reportCleanupFailure);
     };
     const cleanupSpawnWait = () => {
@@ -74,19 +79,23 @@ export function startSyntheticFixture(endpoint, mode, {
       cleanupSpawnWait();
       const finish = () => reject(new Error(START_FAILURE));
       if (!state.spawned) {
-        if (!state.closed) child.once('spawn', onLateSpawn);
+        if (!state.closed && !state.spawnFailed) {
+          state.pendingLateSpawn = true;
+          child.once('spawn', onLateSpawn);
+        }
         finish();
         return;
       }
       if (state.closed) { finish(); return; }
       void stopSyntheticFixture(child).then(finish, () => reject(new Error('Synthetic worker startup and teardown failed safely.')));
     };
-    const onError = () => { state.failed = true; fail(); };
-    const onClose = () => { state.closed = true; fail(); };
+    const onError = () => { state.failed = true; if (!state.spawned) state.spawnFailed = true; fail(); };
+    const onClose = () => { state.closed = true; state.pendingLateSpawn = false; fail(); };
     const onStdinError = () => { state.failed = true; fail(); };
     const onStdoutError = () => { state.failed = true; fail(); };
     const onSpawn = () => {
       state.spawned = true;
+      state.pendingLateSpawn = false;
       if (state.failed || state.closed) { fail(); return; }
       handoffTimer = setTimeout(fail, handoffTimeoutMs);
       const onHandoffError = () => fail();

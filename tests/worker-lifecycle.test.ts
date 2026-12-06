@@ -85,7 +85,10 @@ describe('synthetic subprocess lifecycle seam', () => {
       queueMicrotask(() => {
         if (failure === 'error') child.emit('error', new Error(`raw diagnostic ${endpoint.token}`));
         if (failure === 'close') child.emit('close', 127, null);
-        if (failure === 'stdin-error') child.stdin.emit('error', new Error(`raw credential ${endpoint.token}`));
+        if (failure === 'stdin-error') {
+          child.stdin.emit('error', new Error(`raw credential ${endpoint.token}`));
+          child.emit('close', 1, null);
+        }
       });
       return child as unknown as ChildProcess;
     }) as typeof spawn;
@@ -158,6 +161,7 @@ describe('synthetic subprocess lifecycle seam', () => {
     expect(startResult.message).toBe('Synthetic worker startup failed safely.');
     expect(child.kill).not.toHaveBeenCalled();
     expect(end).not.toHaveBeenCalled();
+    await expect(stopSyntheticFixture(child as unknown as ChildProcess)).rejects.toThrow('Synthetic worker spawn status is unresolved safely.');
     const closed = new Promise<void>(resolve => child.once('close', () => resolve()));
     child.emit('spawn');
     await closed;
@@ -180,6 +184,7 @@ describe('synthetic subprocess lifecycle seam', () => {
       spawnTimeoutMs: 10,
     }).catch((error: unknown) => error);
     expect(startResult).toBeInstanceOf(Error);
+    await expect(stopSyntheticFixture(child as unknown as ChildProcess)).rejects.toThrow('Synthetic worker spawn status is unresolved safely.');
     const cleanupReported = new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => { clearInterval(poll); reject(new Error('cleanup failure was not reported')); }, 1_500);
       const poll = setInterval(() => {
