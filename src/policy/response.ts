@@ -9,7 +9,7 @@ const envelope = z.strictObject({
   jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.number().int().safe()]),
 });
 const response = envelope.extend({
-  result: z.strictObject({ content: z.array(textBlock), structuredContent: z.unknown().optional(), isError: z.boolean().optional() }),
+  result: z.strictObject({ content: z.array(textBlock).default([]), isError: z.boolean().optional(), structuredContent: z.unknown().optional() }),
 });
 const findings = z.array(z.strictObject({
   type: z.enum(['token', 'api-key', 'jwt']), text: z.string().min(1),
@@ -93,9 +93,14 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
   }
   if (method !== 'tools/call') throw new Error('Unsupported method');
   const message = response.parse(value);
-  if (!schema && (!message.result.content.length || message.result.structuredContent !== undefined)) throw new Error('Unbound result');
+  const isError = message.result.isError === true;
+  if (isError && message.result.structuredContent !== undefined) throw new Error('Structured error result is unsupported');
+  if (isError && message.result.content.length === 0) throw new Error('Empty tool error');
+  if (!isError && !schema && (!message.result.content.length || message.result.structuredContent !== undefined)) throw new Error('Unbound result');
   const mapText = settings.mode === 'original' ? (text: string) => text : sanitize;
-  if (schema) {
+  if (isError) {
+    if (message.result.structuredContent !== undefined) throw new Error('Structured error result is unsupported');
+  } else if (schema) {
     if (settings.mode === 'secrets-only') checkIdentifier('structuredContent');
     message.result.structuredContent = mapStructured(schema, message.result.structuredContent, '/structuredContent', mapText);
   }

@@ -4,7 +4,7 @@ let delayed;
 for await (const line of createInterface({ input: process.stdin })) {
   const request = JSON.parse(line);
   if (request.id === undefined) continue;
-  const result = request.method === 'initialize'
+  let result = request.method === 'initialize'
     ? { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'synthetic', version: '1.0.0' } }
     : request.method === 'tools/call'
       ? { content: [{ type: 'text', text: request.params?.name === 'fixture' ? 'Mali Example ส่ง SYNTHETIC_SECRET แล้ว' : 'synthetic response' }] }
@@ -17,9 +17,22 @@ for await (const line of createInterface({ input: process.stdin })) {
       }, required: ['record'],
     };
   }
-  if (request.method === 'tools/call' && request.params?.name === 'fixture' && process.argv.includes('--structured')) {
+  if (request.method === 'tools/call' && request.params?.arguments?.scenario === 'tool-error') {
+    result = { content: [{ type: 'text', text: 'Mali Example reports SYNTHETIC_SECRET was rejected.' }], isError: true };
+  } else if (request.method === 'tools/call' && request.params?.arguments?.scenario === 'structured-error') {
+    result = { content: [{ type: 'text', text: 'SYNTHETIC_SECRET' }], structuredContent: { record: { note: 'SYNTHETIC_SECRET' } }, isError: true };
+  } else if (request.method === 'tools/call' && request.params?.name === 'fixture' && process.argv.includes('--structured') && request.params.arguments?.scenario !== 'tool-error') {
     result.structuredContent = { record: { note: '🐘 Mali SYNTHETIC_SECRET' } };
-    switch (request.params.arguments?.scenario) {
+    if (request.params.arguments?.scenario !== 'tool-error' && request.params.arguments?.scenario !== 'structured-error') switch (request.params.arguments?.scenario) {
+      case 'unknown': result.structuredContent.record.extra = 'SYNTHETIC_SECRET'; break;
+      case 'invalid': result.structuredContent.record.note = 17; break;
+      case 'metadata': result._meta = { detail: 'SYNTHETIC_SECRET' }; break;
+      case 'wait': delayed = { jsonrpc: '2.0', id: request.id, result }; continue;
+    }
+  }
+  if (request.method === 'tools/call' && request.params?.name === 'fixture' && process.argv.includes('--structured') && request.params.arguments?.scenario !== 'tool-error' && request.params.arguments?.scenario !== 'structured-error') {
+    result.structuredContent = { record: { note: '🐘 Mali SYNTHETIC_SECRET' } };
+    if (request.params.arguments?.scenario !== 'tool-error' && request.params.arguments?.scenario !== 'structured-error') switch (request.params.arguments?.scenario) {
       case 'unknown': result.structuredContent.record.extra = 'SYNTHETIC_SECRET'; break;
       case 'invalid': result.structuredContent.record.note = 17; break;
       case 'metadata': result._meta = { detail: 'SYNTHETIC_SECRET' }; break;
