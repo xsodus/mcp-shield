@@ -3,7 +3,7 @@ import type { OutputSchema } from '../policy/output-schema.js';
 import { inspect } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
-import { acceptedFrames, frameDeadlineExpired, protectedFrameBudget, waitForBackpressure } from './frames.js';
+import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
 
 async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   return waitForBackpressure(
@@ -36,12 +36,6 @@ export async function wrap(command: string, args: string[], state = new StateSto
   let catalog: Map<string, OutputSchema | undefined> | undefined;
   let catalogMode: Settings['mode'] | undefined;
   const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings }>();
-  const pendingProtectedDeadline = (): number | undefined => {
-    return protectedFrameBudget([...pending.values()].map(entry => ({
-      mode: entry.settings.mode,
-      responseDeadlineMs: entry.settings.limits.responseDeadlineMs,
-    })));
-  };
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -89,7 +83,9 @@ export async function wrap(command: string, args: string[], state = new StateSto
   // A closed pipe can race with client shutdown; consume the error safely.
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
-    for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes, { deadlineMs: pendingProtectedDeadline })) {
+    // Leave incomplete uncorrelated-frame timers out of the live shared transport:
+    // this reader cannot know which pending request owns a partial frame yet.
+    for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes)) {
       const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
       const upstreamId = value.id;

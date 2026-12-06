@@ -1,7 +1,7 @@
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import {
-  acceptedFrames, frameDeadlineExpired, protectedFrameBudget, waitForBackpressure, type AcceptedFrame,
+  acceptedFrames, frameDeadlineExpired, waitForBackpressure, type AcceptedFrame,
 } from '../src/proxy/frames.js';
 
 async function nextFrame(iterator: AsyncIterator<AcceptedFrame, void, unknown>): Promise<AcceptedFrame | undefined> {
@@ -67,12 +67,13 @@ describe('STDIO frame ingress deadlines', () => {
     await expect(nextFrame(frames)).rejects.toThrow('Frame queue exceeds limit');
   });
 
-  it('does not guess a partial-frame deadline while Original requests share the connection', () => {
-    expect(protectedFrameBudget([])).toBeUndefined();
-    expect(protectedFrameBudget([{ mode: 'secrets-only', responseDeadlineMs: 40 },
-      { mode: 'secrets-only', responseDeadlineMs: 20 }])).toBe(20);
-    expect(protectedFrameBudget([{ mode: 'secrets-only', responseDeadlineMs: 20 },
-      { mode: 'original', responseDeadlineMs: 40 }])).toBeUndefined();
+  it('keeps the partial-frame timer in the internal reader seam', async () => {
+    const stream = new PassThrough();
+    const frames = acceptedFrames(stream, 128, { deadlineMs: () => 10 });
+    const waiting = frames.next();
+    stream.write('{');
+    await expect(waiting).rejects.toThrow('Frame deadline expired');
+    stream.destroy();
   });
 
   it('counts stdout backpressure against the same absolute deadline', async () => {

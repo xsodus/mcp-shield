@@ -9,18 +9,8 @@ export interface AcceptedFrame {
 
 export interface FrameReaderOptions {
   now?: () => number;
-  /** Budget for an uncorrelated partial response, based on currently pending protected calls. */
+  /** Internal/test seam only. Production wiring needs explicit request ownership first. */
   deadlineMs?: () => number | undefined;
-}
-
-/** Avoid guessing which request owns an uncorrelated frame during mixed modes. */
-export function protectedFrameBudget(
-  pending: readonly { mode: 'secrets-only' | 'original'; responseDeadlineMs: number }[],
-): number | undefined {
-  if (pending.length === 0 || pending.some(entry => entry.mode === 'original')) return undefined;
-  const budgets = pending.map(entry => entry.responseDeadlineMs);
-  if (budgets.some(value => !Number.isSafeInteger(value) || value <= 0)) return undefined;
-  return Math.min(...budgets);
 }
 
 /** Read bounded newline-delimited frames and retain their first-byte acceptance time. */
