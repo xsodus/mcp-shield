@@ -125,14 +125,14 @@ Start with `mcp-shield doctor` and `mcp-shield logs --tail 10`.
 
 ### Restore client settings and uninstall
 
-Transactional setup and restore are not implemented yet. The current restore work is a read-only, in-memory planner for synthetic JSON only; it does not discover or read client configs, write files, create backups, or apply changes. I02 remains open. The explicit fixture can be run with `npm run build && npm run manual:restore-preview` and reports only ordinal statuses and fixed counts.
+Transactional setup and restore are not implemented yet. The current restore work includes a read-only, in-memory planner and recovery decision helper for synthetic JSON only. The recovery helper can classify an interrupted batch from a supplied synthetic journal snapshot and current in-memory entries; it does not persist or load journals, discover or read client configs, write files, create backups, or apply changes. It reports ordinal statuses and fixed counts. Run the fixtures with `npm run build && npm run manual:restore-preview && npm run manual:recovery-decision`. I02 remains open.
 
 ```sh
 # Planned interface; not currently available
 mcp-shield restore --clients claude,codex,cursor
 ```
 
-The command above documents the intended interface only. Do not use it as an available workflow. Batch journaling, recovery, file replacement, user confirmation, client selection and live acceptance remain outstanding.
+The command above documents the intended interface only. Do not use it as an available workflow. Durable batch journaling, file replacement, user confirmation, client selection and live acceptance remain outstanding. The synthetic in-memory recovery decision is not durable backup, atomic replacement, or real recovery.
 
 ```sh
 npm uninstall -g mcp-shield
