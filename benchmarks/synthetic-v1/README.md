@@ -40,3 +40,7 @@ no inference or network access.
 Slack acceptance is a separate later track and is not part of this schema check
 or a Q02 requirement. No credentials, raw Slack content, or logs belong in an
 evidence record.
+
+## Paired built-policy harness
+
+After `npm run build`, `node benchmarks/synthetic-v1/paired-wrapper.mjs [OUTPUT.json]` runs safe content fixtures through the built Rules-only policy and built Rules + Ollama orchestration path using an injected canned transport. It reports exact outcome counts, fixture-only block/release precision/recall/F1, exact-output counts, cold/warm p50/p95 wall time, single-process CPU microseconds, and peak RSS bytes. Contextual rows are fixture-only, not model accuracy or local-daemon qualification. Structured and true-daemon acceptance remain open for M04.
