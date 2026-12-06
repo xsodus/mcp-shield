@@ -7,15 +7,24 @@ export interface AcceptedFrame {
   ingressAt: number;
 }
 
+export interface FrameReaderOptions {
+  now?: () => number;
+  /** Budget for an uncorrelated partial response, based on currently pending protected calls. */
+  deadlineMs?: () => number | undefined;
+}
+
 /** Read bounded newline-delimited frames and retain their first-byte acceptance time. */
 export async function* acceptedFrames(
   stream: Readable,
   limit: number,
-  now: () => number = () => performance.now(),
+  options: FrameReaderOptions = {},
 ): AsyncGenerator<AcceptedFrame> {
+  const now = options.now ?? (() => performance.now());
   let parts: Buffer[] = [];
   let length = 0;
   let ingressAt: number | undefined;
+  let deadlineAt: number | undefined;
+  let deadlineTimer: NodeJS.Timeout | undefined;
   let queuedBytes = 0;
   let ended = false;
   let failure: Error | undefined;
@@ -24,8 +33,20 @@ export async function* acceptedFrames(
   const signal = (): void => { wake?.(); wake = undefined; };
   const fail = (error: Error): void => {
     failure ??= error;
+    if (deadlineTimer) clearTimeout(deadlineTimer);
+    deadlineTimer = undefined;
     stream.pause();
     signal();
+  };
+  const armDeadline = (): void => {
+    if (deadlineTimer) clearTimeout(deadlineTimer);
+    if (deadlineAt === undefined) { deadlineTimer = undefined; return; }
+    const remaining = deadlineAt - now();
+    if (remaining <= 0) { fail(new Error('Frame deadline expired')); return; }
+    deadlineTimer = setTimeout(() => {
+      if (deadlineAt !== undefined && now() >= deadlineAt) fail(new Error('Frame deadline expired'));
+      else armDeadline();
+    }, Math.min(remaining, 2_147_483_647));
   };
   const onData = (value: Buffer | Uint8Array): void => {
     const acceptedAt = now();
@@ -36,7 +57,24 @@ export async function* acceptedFrames(
       const newline = chunk.indexOf(10, start);
       const end = newline === -1 ? chunk.length : newline;
       const part = chunk.subarray(start, end);
-      if (part.length > 0 && ingressAt === undefined) ingressAt = acceptedAt;
+      if (part.length > 0 && ingressAt === undefined) {
+        ingressAt = acceptedAt;
+        try {
+          const budget = options.deadlineMs?.();
+          if (budget !== undefined) {
+            if (!Number.isSafeInteger(budget) || budget <= 0) {
+              fail(new Error('Invalid frame deadline'));
+              return;
+            }
+            deadlineAt = acceptedAt + budget;
+            armDeadline();
+            if (failure) return;
+          }
+        } catch {
+          fail(new Error('Invalid frame deadline'));
+          return;
+        }
+      }
       length += part.length;
       if (length > limit) { fail(new Error('Frame exceeds limit')); return; }
       if (part.length > 0) parts.push(part);
@@ -48,6 +86,9 @@ export async function* acceptedFrames(
       }
       queue.push({ data: Buffer.concat(parts, length), ingressAt });
       queuedBytes += length;
+      if (deadlineTimer) clearTimeout(deadlineTimer);
+      deadlineTimer = undefined;
+      deadlineAt = undefined;
       parts = [];
       length = 0;
       ingressAt = undefined;
@@ -79,6 +120,7 @@ export async function* acceptedFrames(
       await new Promise<void>(resolve => { wake = resolve; });
     }
   } finally {
+    if (deadlineTimer) clearTimeout(deadlineTimer);
     stream.removeListener('data', onData);
     stream.removeListener('end', onEnd);
     stream.removeListener('error', onError);
@@ -89,4 +131,18 @@ export async function* acceptedFrames(
 export function frameDeadlineExpired(ingressAt: number, budgetMs: number, now: number): boolean {
   return !Number.isFinite(ingressAt) || !Number.isFinite(now) ||
     !Number.isSafeInteger(budgetMs) || budgetMs <= 0 || now >= ingressAt + budgetMs;
+}
+
+/** Wait for prior stdout backpressure without renewing the frame's absolute deadline. */
+export async function waitForBackpressure(
+  isBlocked: () => boolean,
+  waitForDrain: (timeoutMs: number) => Promise<boolean>,
+  deadlineAt: number,
+  now: () => number = () => performance.now(),
+): Promise<boolean> {
+  while (isBlocked()) {
+    const remaining = deadlineAt - now();
+    if (remaining <= 0 || !await waitForDrain(remaining) || now() >= deadlineAt) return false;
+  }
+  return now() < deadlineAt;
 }

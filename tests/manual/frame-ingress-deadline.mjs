@@ -24,12 +24,10 @@ try {
     encoding: 'utf8',
     timeout: 5000,
   });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stderr, '');
-  assert.deepEqual(JSON.parse(run.stdout), {
-    jsonrpc: '2.0', id: 41, error: { code: -32603, message: 'Response blocked by MCP Shield.' },
-  });
-  process.stdout.write('PASS: built wrapper emitted one generic correlated error for the late multipart frame.\n');
+  assert.equal(run.status, 1);
+  assert.equal(run.stdout, '');
+  assert.equal(run.stderr, 'MCP Shield could not safely process the connection.\n');
+  process.stdout.write('PASS: built wrapper closed on an expired uncorrelatable multipart frame without releasing bytes.\n');
 } finally {
   await rm(state, { recursive: true, force: true });
 }

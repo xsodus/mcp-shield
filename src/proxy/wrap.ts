@@ -3,7 +3,29 @@ import type { OutputSchema } from '../policy/output-schema.js';
 import { inspect } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
-import { acceptedFrames, frameDeadlineExpired } from './frames.js';
+import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
+
+async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
+  return waitForBackpressure(
+    () => process.stdout.writableNeedDrain,
+    timeoutMs => new Promise<boolean>(resolve => {
+      const timer: NodeJS.Timeout = setTimeout(() => finish(false), timeoutMs);
+      const finish = (drained: boolean): void => {
+        clearTimeout(timer);
+        process.stdout.removeListener('drain', onDrain);
+        process.stdout.removeListener('error', onUnavailable);
+        process.stdout.removeListener('close', onUnavailable);
+        resolve(drained);
+      };
+      const onDrain = (): void => finish(true);
+      const onUnavailable = (): void => finish(false);
+      process.stdout.once('drain', onDrain);
+      process.stdout.once('error', onUnavailable);
+      process.stdout.once('close', onUnavailable);
+    }),
+    deadlineAt,
+  );
+}
 
 export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
@@ -14,6 +36,12 @@ export async function wrap(command: string, args: string[], state = new StateSto
   let catalog: Map<string, OutputSchema | undefined> | undefined;
   let catalogMode: Settings['mode'] | undefined;
   const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings }>();
+  const pendingProtectedDeadline = (): number | undefined => {
+    const budgets = [...pending.values()]
+      .filter(entry => entry.settings.mode === 'secrets-only')
+      .map(entry => entry.settings.limits.responseDeadlineMs);
+    return budgets.length === 0 ? undefined : Math.min(...budgets);
+  };
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -61,7 +89,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
   // A closed pipe can race with client shutdown; consume the error safely.
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
-    for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes)) {
+    for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes, { deadlineMs: pendingProtectedDeadline })) {
       const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
       const upstreamId = value.id;
@@ -70,10 +98,11 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
       pending.delete(key);
-      const release = (current: Settings): void => {
+      const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         try {
+          if (!outputReady) throw new Error('Output deadline expired');
           if (failure || current.mode !== entry.settings.mode ||
               frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
@@ -103,7 +132,11 @@ export async function wrap(command: string, args: string[], state = new StateSto
         process.stdout.write(encoded);
       };
       if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
-      else release(await state.readSettings());
+      else {
+        const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
+        const outputReady = await waitForStdoutCapacity(deadlineAt);
+        release(await state.readSettings(), outputReady);
+      }
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');
