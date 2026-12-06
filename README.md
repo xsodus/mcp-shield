@@ -14,6 +14,10 @@ The repository includes a Linux x64 package smoke check for the built CLI. It do
 
 Coverage is limited to wrapped STDIO traffic. Remote MCP, native file reads, terminal output, and prompts are outside that coverage.
 
+### Planned Rules-only acceptance fixtures
+
+Rules-only acceptance will use synthetic positive and negative fixtures for npm access tokens, AWS credentials, Azure credentials, Anthropic (Claude) API keys, and OpenAI (GPT) API keys. Each family will include placeholders and look-alike IDs or hashes. AWS access key IDs are identifiers by themselves; AWS secret access keys and session tokens require assignment or field context. Generic-shaped Azure values likewise require context, including service-principal client secrets, storage keys, and supported SAS signature values. Provider words alone and blind entropy are insufficient. GPT refers to OpenAI API keys, not ChatGPT login/session credentials or subscriptions; Claude refers to Anthropic API keys. These fixtures are planned acceptance coverage, not shipped detection or live-key validation.
+
 ## Planned architecture
 
 The diagrams describe the planned MVP, not shipped behavior. Rules-only needs no Ollama. Rules + Ollama uses a user-installed local service at `127.0.0.1:11434`; neither mode claims OS confinement or verified no-egress behavior.
