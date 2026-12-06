@@ -34,7 +34,7 @@ test('synthetic server accepts and returns a fixture response', () => {
 });
 
 test('fixture detector is deterministic', () => {
-  assert.deepEqual(detect('SYNTHETIC_SECRET'), [{ type: 'token', text: 'SYNTHETIC_SECRET' }]);
+  assert.deepEqual(detect('SYNTHETIC_SECRET'), [{ type: 'token', text: 'SYNTHETIC_SECRET', start: 0, end: 16 }]);
   assert.deepEqual(detect('safe'), []);
 });
 
@@ -117,4 +117,36 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
     child.kill('SIGKILL');
     if (serverPid) { try { process.kill(serverPid, 'SIGKILL'); } catch { /* Already exited. */ } }
   }
+});
+
+test('compiled wrapper routes the same tool result under both policies', async () => {
+  const { defaultSettings } = await import('../../dist/storage/state.js');
+  const state = join(profile, 'mode-routing');
+  mkdirSync(state);
+  const options = {
+    input: '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"fixture"}}\n',
+    encoding: 'utf8', env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
+  };
+  const wrap = ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'];
+  const call = (args) => {
+    const run = spawnSync(process.execPath, args, options);
+    assert.equal(run.status, 0);
+    assert.equal(run.stderr, '');
+    return JSON.parse(run.stdout);
+  };
+  const expected = (text) => ({ jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text }] } });
+  assert.deepEqual(call(['--import', './tests/fixtures/install-detector.mjs', ...wrap]), expected('Mali Example ส่ง [REDACTED] แล้ว'));
+  assert.deepEqual(call(wrap), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+  const transition = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'original'], options);
+  assert.equal(transition.status, 1);
+  assert.equal(existsSync(join(state, 'settings.json')), false);
+  writeFileSync(join(state, 'settings.json'), JSON.stringify({ ...defaultSettings, mode: 'original' }));
+  const unconfirmed = spawnSync(process.execPath, wrap, options);
+  assert.equal(unconfirmed.status, 1);
+  assert.equal(unconfirmed.stdout, '');
+  writeFileSync(join(state, 'settings.json'), JSON.stringify({ ...defaultSettings, mode: 'original', originalConfirmed: true }));
+  assert.deepEqual(call(wrap), expected('Mali Example ส่ง SYNTHETIC_SECRET แล้ว'));
+  const malformed = ['dist/cli/index.js', 'wrap', process.execPath, '-e',
+    "process.stdin.once('data', () => console.log(JSON.stringify({jsonrpc:'2.0',id:4,result:{content:[{type:'text',text:'SYNTHETIC_SECRET'}],unknown:'canary'}})))"];
+  assert.deepEqual(call(malformed), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
 });

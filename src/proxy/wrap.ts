@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { Readable } from 'node:stream';
+import { inspect } from '../policy/response.js';
+import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 
 /** Read bounded newline-delimited frames without ever accumulating an oversized frame. */
@@ -26,16 +28,12 @@ async function* frames(stream: Readable, limit: number): AsyncGenerator<Buffer> 
   if (length !== 0) throw new Error('Incomplete frame');
 }
 
-/**
- * Fail-closed transport scaffold. No upstream payload is released until the
- * protocol inspection and sanitization gates are implemented (P02–P05).
- */
 export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
   const initial = await state.readSettings();
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   child.stderr.resume();
-  const pending = new Map<string, string | number>();
+  const pending = new Map<string, { id: string | number; method: string; settings: Settings }>();
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -53,14 +51,15 @@ export async function wrap(command: string, args: string[], state = new StateSto
   });
   const input = (async () => {
     for await (const frame of frames(process.stdin, initial.limits.maxFrameBytes)) {
-      const request: unknown = JSON.parse(frame.toString('utf8'));
+      const request: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame));
       if (typeof request !== 'object' || request === null || Array.isArray(request)) throw new Error('Invalid client message');
       if ('id' in request) {
         const id = request.id;
         if ((typeof id !== 'string' && typeof id !== 'number') || pending.size >= 1024) throw new Error('Invalid client ID');
         const key = JSON.stringify(id);
         if (pending.has(key)) throw new Error('Duplicate client ID');
-        pending.set(key, id);
+        if (!('method' in request) || typeof request.method !== 'string' || !('jsonrpc' in request) || request.jsonrpc !== '2.0') throw new Error('Invalid request');
+        pending.set(key, { id, method: request.method, settings: await state.readSettings() });
       }
       if (!child.stdin.write(Buffer.concat([frame, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
@@ -76,17 +75,24 @@ export async function wrap(command: string, args: string[], state = new StateSto
   const output = (async () => {
     for await (const frame of frames(child.stdout, initial.limits.maxFrameBytes)) {
       // Re-read on every response so a settings file corrupted during a session
-      // fails closed too. No payload from this scaffold is ever forwarded.
-      await state.readSettings();
-      const value: unknown = JSON.parse(frame.toString('utf8'));
+      // fails closed too.
+      const current = await state.readSettings();
+      const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
       const upstreamId = value.id;
       if (typeof upstreamId !== 'string' && typeof upstreamId !== 'number') throw new Error('Invalid request ID');
       const key = JSON.stringify(upstreamId);
-      const id = pending.get(key);
-      if (id === undefined) throw new Error('Uncorrelated upstream ID');
+      const entry = pending.get(key);
+      if (entry === undefined) throw new Error('Uncorrelated upstream ID');
       pending.delete(key);
-      process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } })}\n`);
+      let outgoing: unknown;
+      try {
+        if (failure || frame.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
+        outgoing = inspect(value, entry.method, entry.settings);
+      } catch {
+        outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+      }
+      process.stdout.write(JSON.stringify(outgoing) + '\n');
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');
