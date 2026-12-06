@@ -267,7 +267,7 @@ export async function requestPrivateWorker(
   }
   if (remaining() <= 0) throw new Error(IPC_FAILURE);
   return new Promise<WorkerResponse>((resolve, reject) => {
-    const socket = createConnection(endpoint.socketPath);
+    const socket = createConnection(endpointSnapshot.socketPath);
     const responseParts: Buffer[] = [];
     let receivedBytes = 0;
     let settled = false;

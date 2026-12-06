@@ -118,6 +118,20 @@ describe('bounded private worker IPC contract', () => {
     } finally { await endpoint.close(); }
   });
 
+  it('connects to the snapshotted endpoint when the caller mutates endpoint fields during setup', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    try {
+      const mutableEndpoint = { directory: endpoint.directory, socketPath: endpoint.socketPath, token: endpoint.token };
+      const pending = requestPrivateWorker(mutableEndpoint, { version: 1, id: randomUUID(), operation: 'health' });
+      mutableEndpoint.directory = '/definitely-not-the-private-endpoint';
+      mutableEndpoint.socketPath = '/definitely-not-the-private-endpoint/worker.sock';
+      mutableEndpoint.token = '0'.repeat(64);
+      await expect(pending).resolves.toMatchObject({ ok: true, operation: 'health', status: 'ready' });
+    } finally { await endpoint.close(); }
+  });
+
   it('rejects a response that arrives after the absolute deadline', async () => {
     const endpoint = await listenPrivateWorkerEndpoint(async request => {
       await new Promise(resolve => setTimeout(resolve, 25));
