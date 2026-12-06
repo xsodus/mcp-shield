@@ -69,3 +69,15 @@ test('process group scan detects a ready live toy before cleanup', async () => {
   }
   assert.equal(processGroupHasRunningProcesses(child.pid), false);
 });
+
+test('preflight passes Bubblewrap toy checks on a capable host', { skip: process.env.MCP_SHIELD_REQUIRE_BWRAP !== '1' }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const preflight = fileURLToPath(new URL('../../scripts/worker-confinement-preflight.mjs', import.meta.url));
+  const result = spawnSync('setpriv', ['--no-new-privs', '--', process.execPath, preflight], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /no_new_privs_unprivileged_context: AVAILABLE/);
+  assert.match(result.stdout, /namespace_behavior_probe: PASS/);
+  assert.match(result.stdout, /bubblewrap_behavior_probe: PASS/);
+  assert.match(result.stdout, /worker_launcher_and_required_controls: NOT_VERIFIED/);
+  assert.match(result.stdout, /result: BLOCKED/);
+});
