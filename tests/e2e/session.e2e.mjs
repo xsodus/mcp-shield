@@ -13,7 +13,7 @@ test('SDK negotiates, discovers and calls a text tool through the built CLI', as
   try {
     await client.connect(new StdioClientTransport({
       command: process.execPath,
-      args: ['--import', './tests/fixtures/install-detector.mjs', 'dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'],
+      args: ['--import', './tests/fixtures/install-detector.mjs', 'dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs', '--structured'],
       env: { MCP_SHIELD_STATE_DIR: state },
     }));
     assert.equal(client.getServerVersion().name, 'synthetic');
@@ -21,7 +21,13 @@ test('SDK negotiates, discovers and calls a text tool through the built CLI', as
     assert.equal(tools[0].name, 'fixture');
     assert.equal(tools[0].description, 'Mali Example [REDACTED]');
     const result = await client.callTool({ name: tools[0].name, arguments: {} });
+    assert.deepEqual(result.structuredContent, { record: { note: '🐘 Mali [REDACTED]' } });
     assert.deepEqual(result.content, [{ type: 'text', text: 'Mali Example ส่ง [REDACTED] แล้ว' }]);
+    for (const scenario of ['unknown', 'invalid', 'metadata']) {
+      await assert.rejects(client.callTool({ name: 'fixture', arguments: { scenario } }), /Response blocked by MCP Shield/);
+    }
+    const held = assert.rejects(client.callTool({ name: 'fixture', arguments: { scenario: 'wait' } }), /Response blocked by MCP Shield/);
+    await Promise.all([held, client.listTools()]);
   } finally {
     await client.close();
     await rm(state, { recursive: true, force: true });

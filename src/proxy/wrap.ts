@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { Readable } from 'node:stream';
+import type { OutputSchema } from '../policy/output-schema.js';
 import { inspect } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
@@ -33,7 +34,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
   const initial = await state.readSettings();
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   child.stderr.resume();
-  const pending = new Map<string, { id: string | number; method: string; settings: Settings }>();
+  let generation = 0;
+  let catalog: Map<string, OutputSchema | undefined> | undefined;
+  let catalogMode: Settings['mode'] | undefined;
+  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings }>();
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -59,7 +63,15 @@ export async function wrap(command: string, args: string[], state = new StateSto
         const key = JSON.stringify(id);
         if (pending.has(key)) throw new Error('Duplicate client ID');
         if (!('method' in request) || typeof request.method !== 'string' || !('jsonrpc' in request) || request.jsonrpc !== '2.0') throw new Error('Invalid request');
-        pending.set(key, { id, method: request.method, settings: await state.readSettings() });
+        const settings = await state.readSettings();
+        if (request.method === 'tools/list' || request.method === 'initialize') {
+          generation++;
+          catalog = undefined;
+        }
+        const params = 'params' in request ? request.params : null;
+        const name = params && typeof params === 'object' && 'name' in params && typeof params.name === 'string' ? params.name : '';
+        const eligible = generation === 0 || (catalogMode === settings.mode && catalog?.has(name) === true);
+        pending.set(key, { id, method: request.method, name, generation, eligible, settings });
       }
       if (!child.stdin.write(Buffer.concat([frame, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
@@ -87,7 +99,13 @@ export async function wrap(command: string, args: string[], state = new StateSto
         try {
           if (failure || current.mode !== entry.settings.mode ||
               frame.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
-          outgoing = inspect(value, entry.method, entry.settings);
+          if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
+          const discovered = new Map<string, OutputSchema | undefined>();
+          outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
+          if (entry.method === 'tools/list') {
+            catalog = discovered;
+            catalogMode = current.mode;
+          }
         } catch {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }

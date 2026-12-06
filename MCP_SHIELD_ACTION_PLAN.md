@@ -125,3 +125,9 @@ Remaining dependencies and next gates:
 3. F03/W01–W05/S01: on this Cloud host both unshare and bwrap failed to establish the UID map (read-only filesystem). No GGUF found in the workspace. Use a capable Linux x64 host for confined launcher/IPC probes, then a consented artifact, real tokenizer, offline runtime, fingerprint and quality gates. Keep live detection blocked.
 4. I01–I05/Q01–Q03: disposable SDK transport evidence only. Finish configuration adapters, transactional setup/restore, status and diagnostics. Run live client acceptance and exact-model Thai/English/cross-boundary benchmarks after the dependencies pass.
 5. S02–S04/R01–R03: finish fault regressions, licensing/SBOM, package/native checks and release candidate evidence before release authorization. Existing PR CI does not qualify a release.
+
+### Structured tool output checkpoint (base df47f6f)
+
+P02/P05/C01 remain partial. Supported output schemas are closed object trees (depth at most 8, 128 nodes per tool, 64 properties per object) with string leaves and optional length bounds. Discovery validates the entire list before installing a session-local catalog. A new initialize/list request invalidates the previous generation and pending calls. Calls require matching advertised names and policy after discovery. Legacy direct calls support text only. Structured values require a bound schema, deterministic JSON Pointer field paths and valid pre/post-redaction values. Unsupported metadata, fields and shapes block the response. See `tests/e2e/session.e2e.mjs` and `tests/output-schema.test.ts`; the SDK test initially failed discovery with -32603 before implementation.
+
+Next: extend supported schema/content types with negative cases, then implement C01–C04 tokenizer-budgeted windows and cross-window mapping/deduplication, queue/cancellation and deadlines. The live detector, qualified model tokenizer, confinement and real client acceptance gates remain open as recorded above.
