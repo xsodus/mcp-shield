@@ -37,6 +37,8 @@ Start F04, F05, and F06 as soon as F01 is complete. Expand the automated suites 
 
 - [ ] **F06. Gate pull requests with GitHub Actions.** Add `.github/workflows/ci.yml` for pull requests and pushes to the default branch. Use a Linux runner, the pinned Node.js version, read-only repository permissions, and actions pinned to reviewed commit SHAs. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e` in order. Set a job timeout and retain sanitized test reports on failure. Require the CI status check for merges to the default branch. Done when a pull request with a deliberate lint or test failure turns red and blocks merging, then turns green after the failure is removed. If Terra lacks permission to change branch rules, keep that check open and record the required setting for the repository owner.
 
+  Partial evidence (Ubuntu WSL): all six CI commands passed locally. `.github/workflows/ci.yml` is prepared with SHA-pinned actions. F06 remains open: a pull request must demonstrate a failing and then passing check, and the repository owner must require the `checks` status on `main` before merge. No GitHub Actions run or branch rule has been verified.
+
 ## 2. Build the proxy and deterministic protection
 
 Spec §§01, 11, 16, 20, 23. Depends on F01–F02. Use a fixture detector until the live worker passes F03 and W02.
