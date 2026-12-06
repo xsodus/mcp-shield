@@ -50,6 +50,7 @@ async function ready(child, timeoutMs = 1_000) {
   } finally { clearTimeout(timer); }
 }
 
+let runError;
 try {
   const healthy = await run('ready-hold');
   await ready(healthy.child);
@@ -74,7 +75,11 @@ try {
   const unauthorized = await run('bad-credential');
   await assert.rejects(ready(unauthorized.child), /fixture exited/);
   console.log('PASS: child using an invalid credential did not become ready');
-} finally {
-  await Promise.all([...children].map(stop));
-  await Promise.all([...endpoints].map(endpoint => endpoint.close()));
-}
+} catch (error) { runError = error; }
+
+const childResults = await Promise.allSettled([...children].map(stop));
+const endpointResults = await Promise.allSettled([...endpoints].map(endpoint => endpoint.close()));
+const failures = [];
+for (const result of [...childResults, ...endpointResults]) if (result.status === 'rejected') failures.push(result.reason);
+if (runError !== undefined) failures.unshift(runError);
+if (failures.length > 0) throw new AggregateError(failures, 'Synthetic worker lifecycle or teardown failed.');

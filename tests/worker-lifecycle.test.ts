@@ -62,9 +62,12 @@ async function boundedReady(child: ChildProcess, timeoutMs = 1_000): Promise<str
 }
 
 afterEach(async () => {
-  await Promise.all([...children].map(stop));
+  const childResults = await Promise.allSettled([...children].map(stop));
   children.clear();
-  await Promise.all(endpoints.splice(0).map(endpoint => endpoint.close()));
+  const endpointResults = await Promise.allSettled(endpoints.splice(0).map(endpoint => endpoint.close()));
+  const failures: unknown[] = [];
+  for (const result of [...childResults, ...endpointResults]) if (result.status === 'rejected') failures.push(result.reason);
+  if (failures.length > 0) throw new AggregateError(failures, 'Synthetic worker teardown failed.');
 });
 
 describe('synthetic subprocess lifecycle seam', () => {
