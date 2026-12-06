@@ -1,4 +1,5 @@
-import { compileSchema, mapStructured, type OutputSchema } from './output-schema.js';
+import { compileSchema, type OutputSchema } from './output-schema.js';
+import { mapToolResultFields } from '../chunking/source-map.js';
 import { z } from 'zod';
 import { scanKnown } from '../scanner/known.js';
 import { detect } from './detector.js';
@@ -98,12 +99,12 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
   if (isError && message.result.content.length === 0) throw new Error('Empty tool error');
   if (!isError && !schema && (!message.result.content.length || message.result.structuredContent !== undefined)) throw new Error('Unbound result');
   const mapText = settings.mode === 'original' ? (text: string) => text : sanitize;
-  if (isError) {
-    if (message.result.structuredContent !== undefined) throw new Error('Structured error result is unsupported');
-  } else if (schema) {
+  if (isError && message.result.structuredContent !== undefined) throw new Error('Structured error result is unsupported');
+  if (!isError && schema) {
     if (settings.mode === 'secrets-only') checkIdentifier('structuredContent');
-    message.result.structuredContent = mapStructured(schema, message.result.structuredContent, '/structuredContent', mapText);
   }
-  for (const [index, block] of message.result.content.entries()) block.text = mapText(block.text, `/content/${index}/text`);
+  const mapped = mapToolResultFields(message.result, isError ? undefined : schema, mapText);
+  message.result.content = mapped.content;
+  if (mapped.structuredContent !== undefined) message.result.structuredContent = mapped.structuredContent;
   return response.parse(message);
 }
