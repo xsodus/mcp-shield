@@ -109,14 +109,16 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
 /** Opt-in contextual path. Complete supported fields only; any failure blocks the response. */
 export async function inspectWithOllama(value: unknown, method: unknown, settings: Settings,
   catalog: Map<string, OutputSchema | undefined>, schema?: OutputSchema,
-  runtime: { transport?: OllamaTransport; signal?: AbortSignal } = {}): Promise<unknown> {
+  runtime: { transport?: OllamaTransport; signal?: AbortSignal; deadlineAt?: number } = {}): Promise<unknown> {
   if (settings.mode !== 'rules+ollama' || !settings.ollama) throw new Error('Ollama mode is not configured');
   const rulesSettings: Settings = { ...settings, mode: 'rules-only', ollama: null };
   const deterministic = inspect(structuredClone(value), method, rulesSettings, catalog, schema);
   if (method !== 'tools/call') return deterministic;
+  const responseRemaining = runtime.deadlineAt === undefined ? settings.limits.responseDeadlineMs : runtime.deadlineAt - performance.now();
+  if (responseRemaining <= 0) throw new Error('Ollama response deadline expired');
   const readiness = await checkOllamaReadiness({ model: settings.ollama.model, expectedDigest: settings.ollama.digest,
     localOnlyAssurance: settings.ollama.localOnlyAssurance, allowedModel: settings.ollama.model,
-    timeoutMs: Math.min(settings.limits.responseDeadlineMs, 5000), maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
+    timeoutMs: Math.min(responseRemaining, 5000), maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
     transport: runtime.transport, signal: runtime.signal });
   if (!readiness.ok) throw new Error('Ollama readiness refused');
   const deterministicMessage = response.parse(deterministic);
@@ -125,8 +127,10 @@ export async function inspectWithOllama(value: unknown, method: unknown, setting
   const replacements = new Map<string, string>();
   for (const field of fields) {
     if (field.text.length === 0 || field.text.length > 65536) throw new Error('Unsupported Ollama field');
+    const remaining = runtime.deadlineAt === undefined ? settings.limits.responseDeadlineMs : runtime.deadlineAt - performance.now();
+    if (remaining <= 0) throw new Error('Ollama response deadline expired');
     const result = await orchestrateOllamaField(settings.ollama.model, field, {
-      allowedModel: settings.ollama.model, timeoutMs: Math.min(settings.limits.responseDeadlineMs, 10000),
+      allowedModel: settings.ollama.model, timeoutMs: Math.min(remaining, 10000),
       maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
       transport: runtime.transport, signal: runtime.signal,
     });

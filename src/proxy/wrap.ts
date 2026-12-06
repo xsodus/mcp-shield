@@ -169,15 +169,18 @@ export async function wrap(command: string, args: string[], state = new StateSto
         try {
           if (!outputReady) throw new Error('Output deadline expired');
           if (failure || current.mode !== entry.settings.mode ||
+              JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
               frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
           if (entry.settings.mode === 'rules+ollama') {
-            outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), { signal: entry.controller.signal });
+            outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), {
+              signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs,
+            });
           } else {
             outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
           }
-          if (entry.settings.mode === 'rules-only' &&
+          if (entry.settings.mode !== 'original' &&
               frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
             throw new Error('Response deadline expired');
           }
@@ -188,7 +191,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
         let encoded = JSON.stringify(outgoing) + '\n';
-        if (entry.settings.mode === 'rules-only' &&
+        if (entry.settings.mode !== 'original' &&
             frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
