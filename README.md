@@ -2,14 +2,15 @@
 
 MCP Shield is a CLI project for protecting credentials in responses from local MCP STDIO servers. It is designed to wrap servers configured in Claude Code, Codex, and Cursor while keeping the client's existing AI provider connection.
 
-**Project status.** The CLI package and development checks are scaffolded; protection and client integration are not implemented. The current `status` command reports only persisted settings and model registry classifications. It does not inspect client configurations, observe connections, verify a model, report runtime activation, or verify production isolation. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for progress. Linux x64 with CPU inference is the first validation target.
+**Project status.** The CLI package and development checks are scaffolded; the two MVP protection modes and client integration are planned, not shipped. The current `status` command reports only persisted settings and model registry classifications. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for the current scope and gates.
 
-The repository includes a Linux x64 package smoke check for the built CLI. It packs the build, installs the tarball into a temporary prefix using the lockfile-pinned dependencies already installed in the workspace, resolves the temporary prefix's `node_modules/.bin/mcp-shield` launcher to the installed package, and invokes that launcher for help and a synthetic STDIO tool call. The fixture call is blocked while no qualified detector is available. This smoke does not claim support or verification on other platforms, and does not verify setup, restore, native model loading, inference quality, or worker isolation. Production confinement is still unverified; no Local LLM performance has been measured. Slack STDIO acceptance is waiting for an approved sandbox channel. HTTP MCP is outside the protected boundary and is not protected.
+The repository includes a Linux x64 package smoke check for the built CLI. It does not establish protection, client integration, Ollama quality, or OS confinement. HTTP MCP is outside the protected boundary; Slack acceptance remains a later read-only test with synthetic data in an App-approved channel.
 
 ## Privacy modes
 
-- **Secrets Only** is the planned default. It scans wrapped responses locally, redacts detected API keys and tokens, and blocks detected passwords, private keys, or responses it cannot safely process. It can miss secrets and leaves personal information visible.
-- **Original** forwards wrapped responses unfiltered after explicit confirmation. Sensitive content can reach the client and its AI provider.
+- **Rules-only** is the default MVP mode. It checks supported wrapped STDIO fields with local deterministic rules: known signatures, contextual key names, and cautious entropy hints. It redacts known spans, blocks detected passwords and private keys, and fails closed on processing errors. It can miss secrets; misses are acknowledged.
+- **Rules + Ollama** is explicit opt-in. It keeps the same rules and asks the user's local Ollama at `127.0.0.1:11434` for contextual findings. Findings must be structured and verified against source spans. No tools, proxies, redirects, remote or cloud models are allowed. Requests are bounded, payloads never enter logs, and unavailable, timed-out, or invalid results fail closed without silently downgrading or releasing raw output. Ollama is trusted local software, not OS confinement.
+- **Original** is legacy and unprotected. It is outside the two MVP modes and is never a fallback.
 
 Coverage is limited to wrapped STDIO traffic. Remote MCP, native file reads, terminal output, and prompts are outside that coverage.
 
@@ -102,7 +103,7 @@ These instructions describe the planned v0.1.0 alpha. Run the commands after the
 
 - Use a platform listed as supported in the release notes and install the release's required Node.js version and npm.
 - In Claude Code, Codex, or Cursor, configure and test a local MCP server that your client starts with a command. This is a STDIO server. An MCP server configured with a remote URL is outside alpha coverage.
-- Have an internet connection if you will download a model from Hugging Face, or have a single local `.gguf` file ready. Setup checks whether your machine has enough memory and disk space. The detection model runs locally after provisioning.
+- For Rules + Ollama, install and configure Ollama locally and verify the selected model is served only on `127.0.0.1:11434`. MCP Shield does not download models or use cloud inference. Local Ollama settings and verification limits are documented in the action plan.
 
 ### Install and set up your client
 
@@ -120,16 +121,15 @@ mcp-shield init --dry-run
 mcp-shield init
 ```
 
-1. Review the dry-run output. It shows which entries would be wrapped without downloading a model, writing settings, or changing client configs.
-2. Choose a verified model from the Hugging Face catalog. Review its license and resource requirements before approving the download. If you already have a GGUF file, follow the local model steps below.
-3. Select the clients and local servers you want to wrap. Choose **Secrets Only** to enable credential filtering. The selected privacy mode applies to all wrapped servers.
-4. Review the masked configuration preview and confirm the changes. MCP Shield backs up affected configurations before applying the changes. If setup is cancelled or validation fails, the client configurations stay as they were.
-5. Restart each selected client. Use it normally and run a tool on a wrapped server to establish a connection.
+1. Review the dry-run output. It shows which entries would be wrapped without writing settings or changing client configs.
+2. Select the clients and local servers you want to wrap. Choose Rules-only by default, or explicitly opt into Rules + Ollama after verifying the loopback-only local service.
+3. Review the masked configuration preview and confirm the changes. MCP Shield backs up affected configurations before applying the changes. If setup is cancelled or validation fails, the client configurations stay as they were.
+4. Restart each selected client. Use it normally and run a tool on a wrapped server to establish a connection.
 
 To limit setup to one client, pass `--clients claude`, `--clients codex`, or `--clients cursor`. To select more than one, use a comma-separated list such as `--clients claude,codex`. For example, preview a Secrets Only setup for Codex.
 
 ```sh
-mcp-shield init --clients codex --policy secrets-only --dry-run
+mcp-shield init --clients codex --policy rules-only --dry-run
 ```
 
 ### Verify coverage and use your MCP tools
@@ -142,44 +142,41 @@ mcp-shield logs --tail 10
 
 The current `status` command reads only MCP Shield's persisted settings and model registry. It reports missing or invalid files without showing their contents. Configured policy mode does not mean that protection is active in a running client. Client coverage, observed connections, model validation and readiness, and production isolation are reported as unobserved or unverified because those checks are not implemented.
 
-Continue calling MCP tools through your client. In Secrets Only, a recognized API token can appear as `[REDACTED]` in the result. A detected password or private key blocks the response. MCP Shield checks large responses in chunks and releases a result only after checking the complete response. To try this safely, call a test server that returns a synthetic credential and check the redaction or block event in the metadata-only log.
+Continue calling local STDIO MCP tools through your client. Rules-only can redact recognized spans and blocks detected passwords, private keys, or processing failures. Check synthetic fixtures and metadata-only events; no production protection claim is made until the mode is implemented and qualified.
 
 Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs and policy status commands are not implemented yet.
 
 ### Change privacy mode
 
-Choose Original only when you intend to send wrapped MCP responses through unfiltered. Read the warning and confirm in the terminal. The setting persists across restarts, applies to all wrapped servers, and is shown as `UNFILTERED`.
+Original remains a legacy unprotected mode outside the MVP. It is never selected automatically and never serves as a fallback.
 
 ```sh
 mcp-shield policy use original
 ```
 
-To revoke Original immediately, switch back to Secrets Only. This command works without interactive confirmation. Protected responses stay blocked while a qualified detector is unavailable.
+Protected modes fail closed when processing cannot be completed. Rules + Ollama never silently downgrades to Rules-only.
 
 ```sh
-mcp-shield policy use secrets-only
 mcp-shield policy status
 ```
 
-### Use your own GGUF model
+### Deferred GGUF worker work
 
-Supply your local file during setup. Replace the example path with the path to your file.
-
-```sh
-mcp-shield init --model-path "$HOME/models/local-model.gguf" --clients codex --policy secrets-only
-```
-
-To qualify a model before setup or a switch, import it under a name, validate it, and run the built-in synthetic benchmark.
+The former GGUF import, validation, catalog, and worker-confinement workflow is deferred. It is retained in the repository as historical scaffold and evidence, but is not part of the MVP and must not be treated as verified or as a fallback for Rules + Ollama.
 
 ```sh
-mcp-shield models import "$HOME/models/local-model.gguf" --name local-model
-mcp-shield models validate local-model
 mcp-shield models benchmark local-model
 ```
 
-Import references the existing file by default. Add `--copy` to the import command if you want MCP Shield to manage a separate cache copy. Validation checks whether the artifact can run in the isolated worker. The benchmark checks whether it detects credentials on synthetic test cases. Both must pass for Secrets Only. If setup stopped because the model needed qualification, run setup again after both checks pass. If your clients are already wrapped, activate the qualified model with `mcp-shield models use local-model`.
+Any future GGUF qualification must remain separately gated by confinement, offline inference, and held-out synthetic benchmarks.
 
-### Install, switch, or remove a catalog model
+```sh
+mcp-shield models benchmark local-model
+```
+
+This command is retained as a planning placeholder only. It does not qualify an MVP detector, activate protection, or prove isolation.
+
+### Deferred catalog model workflow
 
 Run `mcp-shield models list` to see the available catalog IDs and locally registered models. Replace `MODEL_ID` with an eligible catalog ID from that list.
 
@@ -190,7 +187,7 @@ mcp-shield models benchmark MODEL_ID
 mcp-shield models use MODEL_ID
 ```
 
-The install command downloads and verifies the model. The use command activates it after the required checks pass. To remove an unused model, run `mcp-shield models remove MODEL_ID`. Switch away from the model first if it is active. Removing a model that references a local file preserves the original file.
+Catalog download and activation are deferred and are not available MVP workflows.
 
 ### Troubleshoot
 
@@ -201,8 +198,8 @@ Start with `mcp-shield doctor` and `mcp-shield logs --tail 10`.
 | A server is missing or coverage is partial | Check that the server is configured as local STDIO and that you selected it during setup. Remote MCP entries remain outside coverage. |
 | A server is wrapped but has no observed connection | Restart the client, make a tool call on that server, and check status again. |
 | The client reports a blocked response | Check the reason in the log. For an unsupported or oversized response, request a smaller result or a supported text or structured format from the tool. For a credential block, remove the credential from the upstream data. |
-| Model validation fails | Run `mcp-shield models validate` for the active model and read the reported runtime, fingerprint, or sandbox issue. Revalidate a changed file and rerun its benchmark before activation. |
-| Status shows `UNFILTERED` | Original mode is active. To resume filtering, use `mcp-shield policy use secrets-only` with a qualified model. |
+| Ollama is unavailable or returns invalid findings | Keep the response blocked, verify the loopback-only Ollama endpoint and bounded request settings, and retry explicitly. There is no silent rules-only downgrade. |
+| Status shows `UNFILTERED` | Legacy Original mode is active. It is unprotected and outside the MVP; switch explicitly to a protected mode when implemented. |
 
 ### Restore client settings and uninstall
 
@@ -244,14 +241,14 @@ git clone https://github.com/xsodus/mcp-shield.git
 cd mcp-shield
 ```
 
-The stack uses TypeScript on Node.js, Commander.js for the CLI, and the MCP SDK for STDIO; `node-llama-cpp` is planned for local GGUF inference. Use the Node.js major pinned in `.nvmrc`. The table shows where the implementation will live.
+The stack uses TypeScript on Node.js, Commander.js for the CLI, and the MCP SDK for STDIO. Ollama is an optional external local service for the opt-in contextual mode. Use the Node.js major pinned in `.nvmrc`.
 
 | Path | Responsibility |
 | --- | --- |
 | `src/cli` and `src/integrations` | Commands, client discovery, config migration, and restore |
 | `src/proxy` and `src/policy` | STDIO transport and privacy mode routing |
 | `src/scanner`, `src/chunking`, and `src/sanitizer` | Secret detection, bounded chunk analysis, and response sanitization |
-| `src/inference` and `src/storage` | Sandboxed inference, model lifecycle, and persistent state |
+| `src/inference` and `src/storage` | Deferred worker/model lifecycle and persistent state |
 | `tests` and `benchmarks` | Automated checks and synthetic Thai and English fixtures |
 
 Once the package scaffold and test scripts land, run the same checks used by pull request CI.
