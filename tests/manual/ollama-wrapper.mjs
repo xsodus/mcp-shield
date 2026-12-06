@@ -11,6 +11,8 @@ const waitExit = (child, label) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`${label} exit watchdog expired`)); }, 3000);
   child.once('exit', () => { clearTimeout(timer); resolve(); });
 });
+const children = new Set();
+const spawnChild = (...args) => { const child = spawn(...args); children.add(child); child.once('exit', () => children.delete(child)); return child; };
 try {
   const state = join(profile, 'state');
   const digest = 'a'.repeat(64);
@@ -20,7 +22,7 @@ try {
   const before = JSON.stringify({ ...defaultSettings, mode: 'rules-only', ollama: null }); writeFileSync(join(invalidState, 'settings.json'), before);
   const rejected = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'rules+ollama', '--model', 'https://remote.invalid/model', '--digest', digest, '--local-only'], { env: { ...process.env, MCP_SHIELD_STATE_DIR: invalidState }, encoding: 'utf8' });
   assert.notEqual(rejected.status, 0); assert.equal(readFileSync(join(invalidState, 'settings.json'), 'utf8'), before);
-  const child = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state], { stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = ''; child.stdout.setEncoding('utf8'); child.stdout.on('data', (chunk) => { stdout += chunk; });
   const next = async () => { const deadline = Date.now() + 3000; while (!stdout.includes('\n')) { if (Date.now() >= deadline) { child.kill('SIGKILL'); throw new Error('wrapper fixture watchdog expired'); } await new Promise((resolve) => setTimeout(resolve, 5)); } const line = stdout.slice(0, stdout.indexOf('\n')); stdout = stdout.slice(stdout.indexOf('\n') + 1); return JSON.parse(line); };
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await next();
@@ -31,13 +33,13 @@ try {
   assert.match(JSON.stringify(output), /\[REDACTED\]/);
   assert.doesNotMatch(JSON.stringify(output), /npm_SYNTHETICTOKEN1234567890/);
   const oversizeMarker = join(profile, 'oversize-marker');
-  const oversizeChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--oversize', `--marker=${oversizeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const oversizeChild = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--oversize', `--marker=${oversizeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let oversizeStdout = ''; oversizeChild.stdout.setEncoding('utf8'); oversizeChild.stdout.on('data', (chunk) => { oversizeStdout += chunk; });
   const oversizeNext = async () => { const deadline = Date.now() + 3000; while (!oversizeStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('oversize fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = oversizeStdout.slice(0, oversizeStdout.indexOf('\n')); oversizeStdout = oversizeStdout.slice(oversizeStdout.indexOf('\n') + 1); return JSON.parse(line); };
   oversizeChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
   const oversizeOutput = await oversizeNext(); oversizeChild.stdin.end(); await waitExit(oversizeChild, 'oversize');
   assert.deepEqual(oversizeOutput.error, { code: -32603, message: 'Response blocked by MCP Shield.' }); assert.equal(existsSync(`${oversizeMarker}.chat-started`), false);
-  const modelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--model-only'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const modelChild = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--model-only'], { stdio: ['pipe', 'pipe', 'pipe'] });
   let modelStdout = ''; modelChild.stdout.setEncoding('utf8'); modelChild.stdout.on('data', (chunk) => { modelStdout += chunk; });
   const modelNext = async () => { const deadline = Date.now() + 3000; while (!modelStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('model fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = modelStdout.slice(0, modelStdout.indexOf('\n')); modelStdout = modelStdout.slice(modelStdout.indexOf('\n') + 1); return JSON.parse(line); };
   modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await modelNext();
@@ -46,13 +48,13 @@ try {
   const modelOutput = await modelNext(); modelChild.stdin.end(); await waitExit(modelChild, 'model');
   assert.equal(modelOutput.error, undefined, JSON.stringify(modelOutput)); assert.match(JSON.stringify(modelOutput), /\[REDACTED\]/); assert.doesNotMatch(JSON.stringify(modelOutput), /synthetic response/);
   const controlMarker = join(profile, 'control-marker');
-  const controlChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--two-fields', `--marker=${controlMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const controlChild = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--two-fields', `--marker=${controlMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let controlStdout = ''; controlChild.stdout.setEncoding('utf8'); controlChild.stdout.on('data', (chunk) => { controlStdout += chunk; });
   const controlDeadline = Date.now() + 3000; const controlNext = async () => { while (!controlStdout.includes('\n')) { if (Date.now() >= controlDeadline) { controlChild.kill('SIGKILL'); throw new Error('control fixture watchdog expired'); } await new Promise((resolve) => setTimeout(resolve, 5)); } const line = controlStdout.slice(0, controlStdout.indexOf('\n')); controlStdout = controlStdout.slice(controlStdout.indexOf('\n') + 1); return JSON.parse(line); };
   controlChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n'); const controlOutput = await controlNext(); controlChild.stdin.end(); await waitExit(controlChild, 'control');
   assert.equal(controlOutput.error, undefined); assert.equal(readFileSync(`${controlMarker}.chat-started`, 'utf8').trim().split('\n').length, 2);
   const revokeMarker = join(profile, 'revoke-marker');
-  const revokeChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--revoke', '--two-fields', `--marker=${revokeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const revokeChild = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--revoke', '--two-fields', `--marker=${revokeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let revokeStdout = ''; revokeChild.stdout.setEncoding('utf8'); revokeChild.stdout.on('data', (chunk) => { revokeStdout += chunk; });
   const revokeNext = async () => { const deadline = Date.now() + 3000; while (!revokeStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('revoke fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = revokeStdout.slice(0, revokeStdout.indexOf('\n')); revokeStdout = revokeStdout.slice(revokeStdout.indexOf('\n') + 1); return JSON.parse(line); };
   const waitMarker = async (name) => { const deadline = Date.now() + 3000; while (!existsSync(`${revokeMarker}.${name}`)) { if (Date.now() >= deadline) { revokeChild.kill('SIGKILL'); throw new Error(`missing ${name} rendezvous`); } await new Promise((resolve) => setTimeout(resolve, 5)); } };
@@ -65,7 +67,7 @@ try {
   assert.equal(readFileSync(`${revokeMarker}.chat-started`, 'utf8').trim().split('\n').length, 1);
   writeFileSync(join(state, 'settings.json'), JSON.stringify(settings));
   const cancelMarker = join(profile, 'cancel-marker');
-  const cancelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--cancel', `--marker=${cancelMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const cancelChild = spawnChild(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--cancel', `--marker=${cancelMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let cancelStdout = ''; cancelChild.stdout.setEncoding('utf8'); cancelChild.stdout.on('data', (chunk) => { cancelStdout += chunk; });
   const cancelNext = async () => { const deadline = Date.now() + 3000; while (!cancelStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('cancel fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = cancelStdout.slice(0, cancelStdout.indexOf('\n')); cancelStdout = cancelStdout.slice(cancelStdout.indexOf('\n') + 1); return JSON.parse(line); };
   const waitCancel = async (name) => { const deadline = Date.now() + 3000; while (!existsSync(`${cancelMarker}.${name}`)) { if (Date.now() >= deadline) { cancelChild.kill('SIGKILL'); throw new Error(`missing cancel ${name} rendezvous`); } await new Promise((resolve) => setTimeout(resolve, 5)); } };
@@ -75,4 +77,8 @@ try {
   await waitCancel('chat-started'); cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3 } }) + '\n');
   await waitCancel('abort-ack'); assert.equal(cancelStdout, ''); cancelChild.stdin.end(); await waitExit(cancelChild, 'cancel');
   process.stdout.write('PASS: built wrapper hid deterministic tokens from the model and redacted a model-only synthetic canary.\n');
-} finally { rmSync(profile, { recursive: true, force: true }); }
+} finally {
+  for (const child of children) child.kill('SIGKILL');
+  await Promise.allSettled([...children].map((child) => waitExit(child, 'cleanup')));
+  rmSync(profile, { recursive: true, force: true });
+}

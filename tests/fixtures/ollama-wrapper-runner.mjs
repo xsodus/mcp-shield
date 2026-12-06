@@ -17,8 +17,13 @@ const transport = async (url, init) => {
   if (url.endsWith('/api/tags')) return Promise.resolve({ status: 200, body: tags });
   const request = JSON.parse(init.body);
   const field = JSON.parse(request.messages[1].content);
+  if (cancelOnly) return new Promise((_resolve, reject) => {
+    const abort = () => { void signal('abort-ack').then(() => reject(new Error('cancelled')), reject); };
+    init.signal?.addEventListener('abort', abort, { once: true });
+    if (init.signal?.aborted) abort();
+    void signal('chat-started').catch(reject);
+  });
   await signal('chat-started');
-  if (cancelOnly) return new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => { void signal('abort-ack'); reject(new Error('cancelled')); }, { once: true }));
   if (revokeOnly) return waitSignal('release').then(() => ({ status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify({ sourceId: field.sourceId, findings: [] }) }, done: true })) }));
   const marker = modelOnly ? field.field : 'npm_SYNTHETICTOKEN1234567890';
   if (!modelOnly && field.field.includes(marker)) throw new Error('deterministic value was not pre-redacted');
