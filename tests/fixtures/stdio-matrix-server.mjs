@@ -21,18 +21,35 @@ for await (const line of createInterface({ input: process.stdin })) {
   let result;
   if (request.method === 'initialize') {
     result = { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'synthetic', version: '1' } };
+    if (scenario === 'handshake-capability') result.capabilities.prompts = {};
+    if (scenario === 'handshake-serverinfo') result.serverInfo.extra = 'synthetic';
+    if (scenario === 'handshake-unsafe-serverinfo') result.serverInfo.name = 'SYNTHETIC_SECRET';
   } else if (request.method === 'tools/list') {
-    result = { tools: [{ name: 'fixture', description: 'Mali Example SYNTHETIC_SECRET', inputSchema: { type: 'object', properties: {} }, outputSchema: schema }] };
+    const tool = { name: 'fixture', description: 'Mali Example SYNTHETIC_SECRET', inputSchema: { type: 'object', properties: {} }, outputSchema: schema };
+    if (scenario === 'unsafe-tool-name') tool.name = 'SYNTHETIC_SECRET';
+    if (scenario === 'unsafe-schema-key') tool.outputSchema = {
+      type: 'object', additionalProperties: false, properties: { api_token: { type: 'string' } },
+    };
+    result = { tools: [tool] };
+    if (scenario === 'duplicate-tools') result.tools.push({ ...tool });
   } else if (scenario === 'tool-error') {
     result = { content: [{ type: 'text', text: 'Mali Example says SYNTHETIC_SECRET failed.' }], isError: true };
   } else if (scenario === 'structured-result') {
     result = { content: [{ type: 'text', text: 'synthetic text' }], structuredContent: { record: { note: 'Mali SYNTHETIC_SECRET' } } };
+  } else if (scenario === 'structured-missing') {
+    result = { content: [{ type: 'text', text: 'synthetic text' }] };
+  } else if (scenario === 'structured-wrong') {
+    result = { content: [{ type: 'text', text: 'synthetic text' }], structuredContent: { record: { note: 7 } } };
+  } else if (scenario === 'structured-extra') {
+    result = { content: [{ type: 'text', text: 'synthetic text' }], structuredContent: { record: { note: 'safe', extra: 'synthetic' } } };
   } else if (scenario === 'structured-error') {
     result = { content: [{ type: 'text', text: 'synthetic error' }], structuredContent: { record: { note: 'synthetic' } }, isError: true };
   } else if (scenario === 'empty-tool-error') {
     result = { content: [], isError: true };
   } else if (scenario === 'binary') {
     result = { content: [{ type: 'image', data: 'c3ludGhldGlj' }] };
+  } else if (scenario === 'resource') {
+    result = { content: [{ type: 'resource', resource: { uri: 'file:///synthetic.txt', mimeType: 'text/plain', text: 'synthetic resource' } }] };
   } else if (scenario === 'metadata') {
     result = { content: [{ type: 'text', text: 'synthetic text' }], _meta: { note: 'synthetic' } };
   } else if (scenario === 'jsonrpc-error') {
