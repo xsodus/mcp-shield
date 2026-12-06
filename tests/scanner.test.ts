@@ -23,6 +23,7 @@ it.each([
   ['aws secret', 'a'.repeat(40), 'aws_secret_access_key: '],
   ['aws session', 'b'.repeat(40), 'AWS_SESSION_TOKEN = "'],
   ['azure client secret', 'c'.repeat(40), 'client-secret => '],
+  ['azure opaque client secret', 'opaque~secret._-value123', 'clientSecret="'],
   ['azure storage key', 'e'.repeat(40), 'storage_account_key='],
   ['azure SAS signature', 'd'.repeat(24), 'sas_signature='],
 ] as const)('finds a synthetic %s as one whole span', (_name, value, prefix) => {
@@ -36,13 +37,23 @@ it.each([
 
 it('recognizes SAS signatures only in explicit storage URLs and ignores nearby noise', () => {
   const value = 'd'.repeat(24);
-  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?sv=1&sig=${value}%3D%3D`;
+  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?path=${value}&sig=${value}%3D%3D&amp;sig=${value}`;
   const encoded = `${value}%3D%3D`;
-  const findings = scanKnown(text).filter(finding => finding.text === encoded);
-  expect(findings).toHaveLength(1);
-  expect(findings[0]?.start).toBe(text.lastIndexOf(encoded));
+  const findings = scanKnown(text).filter(finding => finding.text === value || finding.text === encoded);
+  expect(findings).toHaveLength(2);
+  expect(findings.map(finding => finding.start)).toEqual([
+    text.indexOf(encoded),
+    text.lastIndexOf(`sig=${value}`) + 4,
+  ]);
   expect(scanKnown(`https://example.com/blob.core.windows.net/c?sig=${value}`)).toEqual([]);
   expect(scanKnown(`https://acct.blob.core.windows.net.evil.test/c?sig=${value}`)).toEqual([]);
+});
+
+it('requires Azure storage connection context for AccountKey assignments', () => {
+  const value = 'f'.repeat(40);
+  expect(scanKnown(`AccountKey=${value}`)).toEqual([]);
+  const text = `DefaultEndpointsProtocol=https;AccountName=synthetic;AccountKey="${value}";EndpointSuffix=core.windows.net`;
+  expect(scanKnown(text).map(finding => finding.text)).toEqual([value]);
 });
 
 it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelated nearby assignments', () => {
