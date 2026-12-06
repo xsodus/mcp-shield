@@ -18,6 +18,7 @@
     "build": "tsc",
     "lint": "eslint . --max-warnings=0",
     "test:e2e": "node --test tests/e2e/*.e2e.mjs",
+    "manual:p03": "node tests/manual/p03-policy-acceptance.mjs",
     "check:worker-confinement": "node scripts/worker-confinement-preflight.mjs"
   },
   "dependencies": {
