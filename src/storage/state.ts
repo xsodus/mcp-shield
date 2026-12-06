@@ -8,6 +8,7 @@ const positive = z.number().int().positive().safe();
 export const settingsSchema = z.strictObject({
   version: z.literal(1),
   mode: z.enum(['secrets-only', 'original']),
+  originalConfirmed: z.literal(true).optional(),
   activeModel: z.string().min(1).max(128).nullable(),
   limits: z.strictObject({
     contextTokens: positive, targetTokens: positive, overlapTokens: z.number().int().nonnegative().safe(),
@@ -15,7 +16,7 @@ export const settingsSchema = z.strictObject({
     maxWaitingResponses: z.number().int().nonnegative().safe(), idleTimeoutMs: positive,
     chunkDeadlineMs: positive, responseDeadlineMs: positive, maxFrameBytes: positive, maxResponseTokens: positive,
   }).refine((v) => v.overlapTokens < v.targetTokens && v.targetTokens + v.outputReserveTokens + v.safetyReserveTokens <= v.contextTokens && v.chunkDeadlineMs <= v.responseDeadlineMs),
-});
+}).refine((s) => (s.mode === 'original') === (s.originalConfirmed === true));
 export type Settings = z.infer<typeof settingsSchema>;
 export const defaultSettings: Settings = {
   version: 1, mode: 'secrets-only', activeModel: null,
@@ -112,6 +113,11 @@ export class StateStore {
         try { await dir.sync(); } finally { await dir.close(); }
       }
     } finally { await rm(temporary, { force: true }); }
+  }
+
+  // Serialize the final Original authorization and stdout write with policy changes.
+  async withSettingsForRelease(release: (current: Settings) => void): Promise<void> {
+    await this.locked('settings', async () => { release(await this.readSettings()); });
   }
 
   async updateSettings(change: (current: Settings) => Settings): Promise<Settings> {

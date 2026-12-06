@@ -1,3 +1,5 @@
 export function detect(text) {
-  return text.includes('SYNTHETIC_SECRET') ? [{ type: 'token', text: 'SYNTHETIC_SECRET' }] : [];
+  return Array.from(text.matchAll(/SYNTHETIC_SECRET/g), ({ index, 0: token }) => ({
+    type: 'token', text: token, start: index, end: index + token.length,
+  }));
 }

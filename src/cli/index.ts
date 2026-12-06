@@ -1,10 +1,38 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { wrap } from '../proxy/wrap.js';
-import { StateError } from '../storage/state.js';
+import { createInterface } from 'node:readline/promises';
+import { StateError, StateStore } from '../storage/state.js';
 
 const program = new Command();
 program.name('mcp-shield').description('Protect credentials in local MCP server responses').version('0.1.0-alpha.0');
+program.command('policy').command('use').argument('<mode>').action(async (mode: string) => {
+  if (mode === 'secrets-only') {
+    try {
+      await new StateStore().updateSettings((settings) => {
+        delete settings.originalConfirmed;
+        return { ...settings, mode: 'secrets-only' };
+      });
+    } catch {
+      process.stderr.write('Could not restore Secrets Only.\n');
+      process.exitCode = 1;
+    }
+    return;
+  }
+  if (mode !== 'original') { process.exitCode = 2; return; }
+  if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    process.stderr.write('Original requires interactive confirmation.\n');
+    process.exitCode = 1;
+    return;
+  }
+  const terminal = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const answer = await terminal.question('UNFILTERED: all wrapped servers may send secrets to the client and AI provider. Type ORIGINAL to confirm: ');
+    if (answer !== 'ORIGINAL') { process.exitCode = 1; return; }
+    await new StateStore().updateSettings((s) => ({ ...s, mode: 'original', originalConfirmed: true }));
+  } catch { process.stderr.write('Could not activate Original.\n'); process.exitCode = 1; }
+  finally { terminal.close(); }
+});
 program.command('wrap', { hidden: true })
   .argument('<command>')
   .argument('[args...]')
