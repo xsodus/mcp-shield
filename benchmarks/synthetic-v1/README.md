@@ -1,0 +1,7 @@
+# Synthetic credential benchmark, version 1
+
+`fixtures.json` contains 90 secret-bearing cases (30 each English, Thai, and mixed) and 30 clean cases. All credentials, names, addresses and numbers are synthetic. Each response uses either MCP `content` or `structuredContent`; findings use JSON Pointer paths and zero-based UTF-16 offsets. `expectedResponse` is the complete expected payload for preserve/redact cases; `null` means the response must be blocked. Repeated values and oversized fields are included. `malformedFindings` describes detector outputs that must be rejected against the accompanying context.
+
+`intendedBoundary` marks a position strictly inside a secret for at least 20 cases. Q02 must configure and verify actual tokenizer windows crossing these positions; this annotation alone does not prove the real chunker crosses them. The benchmark does not measure detection quality by itself. It is an input to the end-to-end and contextual scoring gates in Q02.
+
+Regenerate with `node benchmarks/synthetic-v1/generate.mjs`. Validate suite structure, counts, offsets and expected output with `npm test`. Change the suite version and record the revision when changing test cases used for a qualification run.

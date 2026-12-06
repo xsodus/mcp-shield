@@ -1,5 +1,5 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -36,4 +36,85 @@ test('synthetic server accepts and returns a fixture response', () => {
 test('fixture detector is deterministic', () => {
   assert.deepEqual(detect('SYNTHETIC_SECRET'), [{ type: 'token', text: 'SYNTHETIC_SECRET' }]);
   assert.deepEqual(detect('safe'), []);
+});
+
+test('wrapper refuses corrupt settings before starting the upstream server', () => {
+  const state = join(profile, 'corrupt-state');
+  const marker = join(profile, 'server-started');
+  mkdirSync(state);
+  writeFileSync(join(state, 'settings.json'), '{synthetic-canary');
+  const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, 'started')`], {
+    input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Invalid settings.json/);
+  assert.doesNotMatch(result.stderr, /synthetic-canary/);
+  assert.equal(existsSync(marker), false);
+});
+
+test('wrapper blocks upstream content until the protection pipeline exists', () => {
+  const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'], {
+    input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: join(profile, 'fresh-state') }, timeout: 5000,
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+  assert.doesNotMatch(result.stdout, /synthetic response/);
+  assert.equal(result.stderr, '');
+});
+
+test('wrapper stops if settings become corrupt before a response', async () => {
+  const state = join(profile, 'changed-state');
+  const ready = join(profile, 'response-ready');
+  const release = join(profile, 'response-release');
+  mkdirSync(state);
+  const child = spawn(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/delayed-server.mjs', ready, release], {
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: state },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+  const exit = new Promise((resolve) => child.once('close', resolve));
+  child.stdin.end('{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n');
+  try {
+    const deadline = Date.now() + 5000;
+    while (!existsSync(ready) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(existsSync(ready), 'upstream did not receive the request');
+    writeFileSync(join(state, 'settings.json'), '{synthetic-canary');
+    writeFileSync(release, 'release');
+    assert.equal(await exit, 1);
+    assert.equal(stdout, '');
+    assert.match(stderr, /Invalid settings.json/);
+    assert.doesNotMatch(stderr, /synthetic-canary/);
+  } finally { child.kill(); }
+});
+
+test('wrapper terminates an upstream that ignores shutdown after a malformed frame', { skip: process.platform === 'win32', timeout: 7000 }, async () => {
+  const marker = join(profile, 'stubborn-pid');
+  const child = spawn(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/stubborn-server.mjs', marker], {
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: join(profile, 'stubborn-state') },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+  const exit = new Promise((resolve) => child.once('close', resolve));
+  let serverPid;
+  try {
+    const deadline = Date.now() + 5000;
+    while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(existsSync(marker), 'upstream did not start');
+    serverPid = Number(readFileSync(marker, 'utf8'));
+    child.stdin.write('{invalid synthetic-canary}\n');
+    assert.equal(await exit, 1);
+    assert.equal(stdout, '');
+    assert.doesNotMatch(stderr, /synthetic-canary/);
+    assert.throws(() => process.kill(serverPid, 0), { code: 'ESRCH' });
+  } finally {
+    child.kill('SIGKILL');
+    if (serverPid) { try { process.kill(serverPid, 'SIGKILL'); } catch { /* Already exited. */ } }
+  }
 });
