@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { OLLAMA_CHAT_URL, requestFindings } from '../../dist/inference/ollama.js';
 
 let observed;
-const findings = await requestFindings('synthetic-local', 'synthetic fixture', {
+const findings = await requestFindings('synthetic-local', 'synthetic fixture', { allowedModel: 'synthetic-local',
   transport: (url, init) => {
     observed = { url, body: JSON.parse(init.body) };
     return Promise.resolve({ status: 200, body: new TextEncoder().encode(JSON.stringify({
