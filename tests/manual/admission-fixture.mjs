@@ -82,7 +82,9 @@ try {
   const send = async (client, n, expectReply = true) => {
     const tag = `${client.name}-${n}`;
     const command = { tag, id: randomUUID(), chunkId: `job-${String(n).padStart(2, '0')}` };
-    const result = expectReply ? client.waitFor(tag) : Promise.resolve(undefined);
+    const result = expectReply
+      ? client.waitFor(tag).then(value => ({ value }), error => ({ error }))
+      : Promise.resolve(undefined);
     client.child.stdin.write(`${JSON.stringify(command)}\n`);
     return result;
   };
@@ -102,7 +104,7 @@ try {
   const overflow = send(clients[1], 10);
   await until(() => attempts.length === 9, 'bounded overload attempt');
   const rejected = await overflow;
-  assert.equal(rejected.result?.ok, false);
+  assert.equal(rejected.value?.result?.ok, false);
   assert.equal(queue.snapshot().waiting, 8);
   console.log('PASS: three client processes share exactly eight waiting slots; the ninth waiting request is rejected');
 
@@ -114,7 +116,7 @@ try {
 
   releaseFirst();
   const outcomes = await Promise.all(ordered.map(x => x.result));
-  assert(outcomes.every(x => x.result?.ok === true));
+  assert(outcomes.every(x => x.value?.result?.ok === true));
   assert.deepEqual(started, attempts.slice(0, 9));
   assert.deepEqual(started, ['job-01', 'job-02', 'job-03', 'job-04', 'job-05', 'job-06', 'job-07', 'job-08', 'job-09']);
   assert.deepEqual(queue.snapshot(), { active: false, waiting: 0 });
