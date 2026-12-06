@@ -13,6 +13,16 @@ export interface FrameReaderOptions {
   deadlineMs?: () => number | undefined;
 }
 
+/** Avoid guessing which request owns an uncorrelated frame during mixed modes. */
+export function protectedFrameBudget(
+  pending: readonly { mode: 'secrets-only' | 'original'; responseDeadlineMs: number }[],
+): number | undefined {
+  if (pending.length === 0 || pending.some(entry => entry.mode === 'original')) return undefined;
+  const budgets = pending.map(entry => entry.responseDeadlineMs);
+  if (budgets.some(value => !Number.isSafeInteger(value) || value <= 0)) return undefined;
+  return Math.min(...budgets);
+}
+
 /** Read bounded newline-delimited frames and retain their first-byte acceptance time. */
 export async function* acceptedFrames(
   stream: Readable,
@@ -51,7 +61,15 @@ export async function* acceptedFrames(
   const onData = (value: Buffer | Uint8Array): void => {
     const acceptedAt = now();
     if (!Number.isFinite(acceptedAt)) { fail(new Error('Invalid monotonic clock')); return; }
+    // The data event can run before an already-due timer callback. Reject at
+    // acceptance time too, including a newline that would complete the frame.
+    if (deadlineAt !== undefined && acceptedAt >= deadlineAt) {
+      fail(new Error('Frame deadline expired'));
+      return;
+    }
     const chunk: Buffer = Buffer.from(value);
+    const batch: AcceptedFrame[] = [];
+    let batchBytes = 0;
     let start = 0;
     for (;;) {
       const newline = chunk.indexOf(10, start);
@@ -80,12 +98,12 @@ export async function* acceptedFrames(
       if (part.length > 0) parts.push(part);
       if (newline === -1) break;
       if (ingressAt === undefined) { fail(new Error('Empty frame')); return; }
-      if (queuedBytes + length > limit || queue.length >= 1024) {
+      if (queuedBytes + batchBytes + length > limit || queue.length + batch.length >= 1024) {
         fail(new Error('Frame queue exceeds limit'));
         return;
       }
-      queue.push({ data: Buffer.concat(parts, length), ingressAt });
-      queuedBytes += length;
+      batch.push({ data: Buffer.concat(parts, length), ingressAt });
+      batchBytes += length;
       if (deadlineTimer) clearTimeout(deadlineTimer);
       deadlineTimer = undefined;
       deadlineAt = undefined;
@@ -94,6 +112,8 @@ export async function* acceptedFrames(
       ingressAt = undefined;
       start = newline + 1;
     }
+    queue.push(...batch);
+    queuedBytes += batchBytes;
     signal();
     if (queuedBytes >= limit) stream.pause();
   };

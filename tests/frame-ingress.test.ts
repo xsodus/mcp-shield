@@ -1,6 +1,8 @@
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { acceptedFrames, frameDeadlineExpired, waitForBackpressure, type AcceptedFrame } from '../src/proxy/frames.js';
+import {
+  acceptedFrames, frameDeadlineExpired, protectedFrameBudget, waitForBackpressure, type AcceptedFrame,
+} from '../src/proxy/frames.js';
 
 async function nextFrame(iterator: AsyncIterator<AcceptedFrame, void, unknown>): Promise<AcceptedFrame | undefined> {
   const result = await iterator.next();
@@ -47,6 +49,30 @@ describe('STDIO frame ingress deadlines', () => {
 
     const empty = acceptedFrames(Readable.from([Buffer.from('\n')]), 8);
     await expect(empty.next()).rejects.toThrow('Empty frame');
+  });
+
+  it('checks the absolute deadline in the data event before a late newline can complete a frame', async () => {
+    let now = 10;
+    const stream = new PassThrough();
+    const frames = acceptedFrames(stream, 128, { now: () => now, deadlineMs: () => 100 });
+    const waiting = frames.next();
+    stream.write('{');
+    now = 110;
+    stream.write('}\n');
+    await expect(waiting).rejects.toThrow('Frame deadline expired');
+  });
+
+  it('rejects a coalesced frame burst before yielding any part of the overflowing chunk', async () => {
+    const frames = acceptedFrames(Readable.from([Buffer.from('x\n'.repeat(1025))]), 4096);
+    await expect(nextFrame(frames)).rejects.toThrow('Frame queue exceeds limit');
+  });
+
+  it('does not guess a partial-frame deadline while Original requests share the connection', () => {
+    expect(protectedFrameBudget([])).toBeUndefined();
+    expect(protectedFrameBudget([{ mode: 'secrets-only', responseDeadlineMs: 40 },
+      { mode: 'secrets-only', responseDeadlineMs: 20 }])).toBe(20);
+    expect(protectedFrameBudget([{ mode: 'secrets-only', responseDeadlineMs: 20 },
+      { mode: 'original', responseDeadlineMs: 40 }])).toBeUndefined();
   });
 
   it('counts stdout backpressure against the same absolute deadline', async () => {

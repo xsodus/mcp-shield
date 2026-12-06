@@ -3,7 +3,7 @@ import type { OutputSchema } from '../policy/output-schema.js';
 import { inspect } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
-import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
+import { acceptedFrames, frameDeadlineExpired, protectedFrameBudget, waitForBackpressure } from './frames.js';
 
 async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   return waitForBackpressure(
@@ -37,10 +37,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
   let catalogMode: Settings['mode'] | undefined;
   const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings }>();
   const pendingProtectedDeadline = (): number | undefined => {
-    const budgets = [...pending.values()]
-      .filter(entry => entry.settings.mode === 'secrets-only')
-      .map(entry => entry.settings.limits.responseDeadlineMs);
-    return budgets.length === 0 ? undefined : Math.min(...budgets);
+    return protectedFrameBudget([...pending.values()].map(entry => ({
+      mode: entry.settings.mode,
+      responseDeadlineMs: entry.settings.limits.responseDeadlineMs,
+    })));
   };
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
