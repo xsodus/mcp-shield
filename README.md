@@ -152,7 +152,7 @@ This command is retained as a planning placeholder only. It does not qualify an 
 
 ### Deferred catalog model workflow
 
-Run `mcp-shield models list` to see the available catalog IDs and locally registered models. Replace `MODEL_ID` with an eligible catalog ID from that list.
+The following commands are retained as deferred placeholders only; they are not available MVP workflows.
 
 ```sh
 mcp-shield models install MODEL_ID
