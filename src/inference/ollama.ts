@@ -3,6 +3,7 @@ import { URL } from 'node:url';
 import { z } from 'zod';
 
 export const OLLAMA_CHAT_URL = 'http://127.0.0.1:11434/api/chat';
+export const OLLAMA_TAGS_URL = 'http://127.0.0.1:11434/api/tags';
 const encoder = new TextEncoder();
 
 const findingSchema = z.strictObject({
@@ -84,11 +85,11 @@ function rejectCloudModel(model: string): void {
   }
 }
 
-function directTransportFactory(requestFactory: NodeRequestFactory = (options, callback) => nodeRequest(options, callback), maxResponseBytes: number): OllamaTransport {
+function directTransportFactory(requestFactory: NodeRequestFactory = (options, callback) => nodeRequest(options, callback), maxResponseBytes: number, expectedPath = '/api/chat'): OllamaTransport {
   return (url, init) => new Promise((resolve, reject) => {
     if (init.signal?.aborted) { reject(new Error('aborted')); return; }
     const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1' || parsed.port !== '11434' || parsed.pathname !== '/api/chat') {
+    if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1' || parsed.port !== '11434' || parsed.pathname !== expectedPath) {
       reject(new Error('Invalid Ollama endpoint')); return;
     }
     let request: ClientRequest | undefined;
@@ -131,7 +132,7 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
       stream.on('end', () => { if (settled) return; ended = true; succeed({ status: stream.statusCode ?? 0, body: Buffer.concat(chunks, bytes) }); });
     };
     try {
-      request = requestFactory({ hostname: '127.0.0.1', port: 11434, path: '/api/chat', method: 'POST', agent: false,
+      request = requestFactory({ hostname: '127.0.0.1', port: 11434, path: expectedPath, method: init.method ?? 'GET', agent: false,
         headers: init.headers as Record<string, string> | undefined }, onResponse);
     } catch (error) { fail(error instanceof Error ? error : new Error('request failed')); return; }
     const signal = init.signal;
@@ -141,6 +142,32 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
     signal?.addEventListener('abort', abortListener, { once: true });
     request.end(init.body as string);
   });
+}
+
+/** Internal readiness seam: fetches bounded /api/tags bytes without exposing them as a public result. */
+export async function requestTagsBody(options: OllamaOptions = {}): Promise<Uint8Array> {
+  const limits = { ...defaults, ...options };
+  for (const key of ['maxResponseBytes', 'timeoutMs'] as const) {
+    const value = limits[key]; const cap = hardCaps[key];
+    if (!Number.isSafeInteger(value) || value < 1 || value > cap) throw new Error(`Invalid Ollama ${key} bound`);
+  }
+  if (options.signal?.aborted) throw new Error('Ollama request cancelled');
+  const controller = new AbortController(); const deadlineAt = performance.now() + limits.timeoutMs;
+  let timer: NodeJS.Timeout; let cancelReject: ((error: Error) => void) | undefined;
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(new Error('deadline')); }, limits.timeoutMs); });
+  const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
+  options.signal?.addEventListener('abort', callerAbort, { once: true });
+  try {
+    const operation = (options.transport ?? directTransportFactory(options.requestFactory, limits.maxResponseBytes, '/api/tags'))(OLLAMA_TAGS_URL, {
+      method: 'GET', headers: { accept: 'application/json' }, signal: controller.signal,
+    });
+    operation.catch(() => undefined);
+    const result = await Promise.race([operation, timerPromise]);
+    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
+    return result.body;
+  } catch { throw new Error('Ollama readiness request failed'); }
+  finally { clearTimeout(timer!); options.signal?.removeEventListener('abort', callerAbort); }
 }
 
 export async function requestFindings(model: string, prompt: string, options: OllamaOptions = {}): Promise<OllamaFinding[]> {
