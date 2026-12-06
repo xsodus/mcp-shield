@@ -15,7 +15,6 @@ git fetch origin main
 git switch --detach 89745de23595600ae2a21312d0d423c5f0492a46
 node --version
 npm --version
-npm ci
 npm run check:worker-confinement
 preflight_exit=$?
 printf 'Preflight exit code: %s\n' "$preflight_exit"
@@ -26,6 +25,25 @@ exit **1** and report `result: BLOCKED` on every run. That is its fail-closed
 contract; it never authorizes worker startup. Record the exact output and exit
 code using the sanitized template below. Run it only on the intended disposable
 Linux x64 host, since WSL2 and VM kernel capabilities can differ.
+
+This preflight needs no npm package installation: its entry point and helper
+use Node built-ins and repository-local scripts only. If
+`no_new_privs_unprivileged_context` is `UNAVAILABLE`, and `setpriv` is already
+installed, you may retry with the stricter per-process setting:
+
+```sh
+setpriv --no-new-privs -- npm run check:worker-confinement
+preflight_exit=$?
+printf 'Preflight exit code: %s\n' "$preflight_exit"
+```
+
+`setpriv --no-new-privs` applies to that command and its child processes; it
+does not change a host-wide setting. This retry was exercised on the current
+Linux x64 documentation host, where the ordinary shell already had
+`NoNewPrivs: 1`; the preflight reported the safety context `AVAILABLE` and
+still exited 1 / `BLOCKED`. If `setpriv` is absent or the retry still reports
+the precondition unavailable, record the fixed output and stop. Do not install
+it, use `sudo`, or change another host policy.
 
 ## What this preflight does
 
