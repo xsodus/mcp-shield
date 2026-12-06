@@ -14,7 +14,6 @@ Run the checked-in math fixture with `node benchmarks/synthetic-v1/report.mjs be
 
 ## Partial Q02 evidence schema check
 
-`evidence-contract.mjs` checks whether a proposed Q02 evidence record contains
 `evidence-contract.mjs` performs a bounded schema check only. It reads at most
 1,000,001 bytes from one no-follow, nonblocking regular-file descriptor, requires
 UTF-8 JSON, and emits fixed diagnostics without echoing input. Version 1 requires
