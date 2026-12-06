@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { OLLAMA_CHAT_URL, requestFindings } from '../src/inference/ollama.js';
 
 const prompt = 'synthetic 🐘 credential';
@@ -57,5 +58,41 @@ describe('isolated Ollama adapter', () => {
       transport: () => new Promise((resolve) => setTimeout(() => resolve({ status: 200, body: response({ findings: [] }) }), 500)),
     })).rejects.toThrow('request failed');
     expect(performance.now() - started).toBeLessThan(300);
+  });
+
+  it('streams against the selected response cap and cleans up the mocked Node request', async () => {
+    class FakeResponse extends EventEmitter {
+      statusCode = 200; headers: Record<string, string> = {}; destroyed = false;
+      resume(): void { /* no-op */ }
+      destroy(): void { this.destroyed = true; }
+    }
+    class FakeRequest extends EventEmitter {
+      destroyed = false;
+      end(): void { /* no-op */ }
+      destroy(): void { this.destroyed = true; }
+    }
+    const exactBody = response({ findings: [] }); const exactResponse = new FakeResponse(); const exactRequest = new FakeRequest();
+    const exact = requestFindings('synthetic-local', prompt, {
+      allowedModel: 'synthetic-local', maxResponseBytes: exactBody.byteLength,
+      requestFactory: (_options, callback) => { setTimeout(() => { callback(exactResponse as never); exactResponse.emit('data', Buffer.from(exactBody.subarray(0, 3))); exactResponse.emit('data', Buffer.from(exactBody.subarray(3))); exactResponse.emit('end'); }, 0); return exactRequest as never; },
+    });
+    await expect(exact).resolves.toEqual([]);
+    expect(exactRequest.destroyed).toBe(false);
+    const overResponse = new FakeResponse(); const overRequest = new FakeRequest();
+    await expect(requestFindings('synthetic-local', prompt, {
+      allowedModel: 'synthetic-local', maxResponseBytes: 4,
+      requestFactory: (_options, callback) => { setTimeout(() => { callback(overResponse as never); overResponse.emit('data', Buffer.from('123')); overResponse.emit('data', Buffer.from('45')); }, 0); return overRequest as never; },
+    })).rejects.toThrow('request failed');
+    expect(overResponse.destroyed).toBe(true);
+    expect(overRequest.destroyed).toBe(true);
+  });
+
+  it('does not create a request for a pre-aborted caller signal', async () => {
+    const signal = new AbortController(); signal.abort(); let calls = 0;
+    await expect(requestFindings('synthetic-local', prompt, {
+      allowedModel: 'synthetic-local', signal: signal.signal,
+      requestFactory: () => { calls++; throw new Error('must not call'); },
+    })).rejects.toThrow('cancelled');
+    expect(calls).toBe(0);
   });
 });

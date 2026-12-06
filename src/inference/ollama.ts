@@ -45,6 +45,7 @@ export type OllamaOptions = {
   maxRequestBytes?: number;
   maxResponseBytes?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
   transport?: OllamaTransport;
   requestFactory?: NodeRequestFactory;
 };
@@ -61,31 +62,59 @@ function rejectCloudModel(model: string): void {
   }
 }
 
-function directTransportFactory(requestFactory: NodeRequestFactory = (options, callback) => nodeRequest(options, callback)): OllamaTransport {
+function directTransportFactory(requestFactory: NodeRequestFactory = (options, callback) => nodeRequest(options, callback), maxResponseBytes: number): OllamaTransport {
   return (url, init) => new Promise((resolve, reject) => {
+    if (init.signal?.aborted) { reject(new Error('aborted')); return; }
     const parsed = new URL(url);
     if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1' || parsed.port !== '11434' || parsed.pathname !== '/api/chat') {
       reject(new Error('Invalid Ollama endpoint')); return;
     }
-    const request = requestFactory({ hostname: '127.0.0.1', port: 11434, path: '/api/chat', method: 'POST', agent: false,
-      headers: init.headers as Record<string, string> | undefined }, (response) => {
-      if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) { response.resume(); request.destroy(); reject(new Error('Ollama response unavailable')); return; }
-      const encoding = response.headers['content-encoding'];
-      if (encoding && encoding.toLowerCase() !== 'identity') { response.destroy(); request.destroy(); reject(new Error('Unsupported response encoding')); return; }
+    let request: ClientRequest | undefined;
+    let response: IncomingMessage | undefined;
+    let settled = false;
+    let ended = false;
+    let abortListener: (() => void) | undefined;
+    const cleanup = () => {
+      if (abortListener) init.signal?.removeEventListener('abort', abortListener);
+      abortListener = undefined;
+    };
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true; cleanup(); response?.destroy(); request?.destroy(); reject(error);
+    };
+    const succeed = (value: { status: number; body: Uint8Array }) => {
+      if (settled) return;
+      settled = true; cleanup(); resolve(value);
+    };
+    const onResponse = (incoming: IncomingMessage) => {
+      response = incoming;
+      const stream = response;
+      const rejectResponse = (error: Error) => fail(error);
+      stream.on('error', rejectResponse);
+      stream.on('aborted', () => rejectResponse(new Error('response aborted')));
+      stream.on('close', () => { if (!ended) rejectResponse(new Error('response closed early')); });
+      if ((stream.statusCode ?? 0) < 200 || (stream.statusCode ?? 0) >= 300) { stream.resume(); fail(new Error('Ollama response unavailable')); return; }
+      const encoding = stream.headers['content-encoding'];
+      if (encoding && encoding.toLowerCase() !== 'identity') { fail(new Error('Unsupported response encoding')); return; }
+      const declaredLength = Number(stream.headers['content-length']);
+      if (Number.isFinite(declaredLength) && declaredLength > maxResponseBytes) { fail(new Error('Response exceeds bound')); return; }
       const chunks: Buffer[] = []; let bytes = 0;
-      response.on('data', (chunk: Buffer) => {
+      stream.on('data', (chunk: Buffer) => {
         bytes += chunk.byteLength;
-        if (bytes > hardCaps.maxResponseBytes) { response.destroy(); request.destroy(); reject(new Error('Response exceeds bound')); return; }
+        if (bytes > maxResponseBytes) { fail(new Error('Response exceeds bound')); return; }
         chunks.push(chunk);
       });
-      response.on('end', () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks, bytes) }));
-      response.on('error', reject);
-    });
+      stream.on('end', () => { ended = true; succeed({ status: stream.statusCode ?? 0, body: Buffer.concat(chunks, bytes) }); });
+    };
+    try {
+      request = requestFactory({ hostname: '127.0.0.1', port: 11434, path: '/api/chat', method: 'POST', agent: false,
+        headers: init.headers as Record<string, string> | undefined }, onResponse);
+    } catch (error) { fail(error instanceof Error ? error : new Error('request failed')); return; }
     const signal = init.signal;
-    const abort = () => { request.destroy(new Error('aborted')); };
-    if (signal?.aborted) { abort(); return; }
-    signal?.addEventListener('abort', abort, { once: true });
-    request.on('error', reject);
+    abortListener = () => fail(new Error('aborted'));
+    if (signal?.aborted) { abortListener(); return; }
+    signal?.addEventListener('abort', abortListener, { once: true });
+    request.on('error', (error) => fail(error));
     request.end(init.body as string);
   });
 }
@@ -99,30 +128,35 @@ export async function requestFindings(model: string, prompt: string, options: Ol
   }
   rejectCloudModel(model);
   if (!Number.isSafeInteger(limits.maxInputBytes) || limits.maxInputBytes < 1 ||
-      Buffer.byteLength(prompt, 'utf8') > limits.maxInputBytes) throw new Error('Ollama input exceeds bound');
+      (prompt.length > limits.maxInputBytes && Buffer.byteLength(prompt, 'utf8') > limits.maxInputBytes)) throw new Error('Ollama input exceeds bound');
   const body = JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], format: outputFormat, stream: false });
   if (encoder.encode(body).byteLength > limits.maxRequestBytes) throw new Error('Ollama request exceeds bound');
+  if (options.signal?.aborted) throw new Error('Ollama request cancelled');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), limits.timeoutMs);
-  let deadlineTimer: NodeJS.Timeout;
-  const deadline = new Promise<never>((_, reject) => { deadlineTimer = setTimeout(() => reject(new Error('deadline')), limits.timeoutMs); });
+  const deadlineAt = performance.now() + limits.timeoutMs;
+  let timer: NodeJS.Timeout;
+  let cancelReject: ((error: Error) => void) | undefined;
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(new Error('deadline')); }, limits.timeoutMs); });
+  const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
+  options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
-    const operation = (options.transport ?? directTransportFactory(options.requestFactory))(OLLAMA_CHAT_URL, {
+    const operation = (options.transport ?? directTransportFactory(options.requestFactory, limits.maxResponseBytes))(OLLAMA_CHAT_URL, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: controller.signal,
     });
     operation.catch(() => undefined);
-    const result = await Promise.race([operation, deadline]);
+    const result = await Promise.race([operation, timerPromise]);
     if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
     const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
     const findings = resultSchema.parse(JSON.parse(parsed.message.content)).findings;
     for (const finding of findings) {
       if (finding.end > prompt.length || finding.start >= finding.end) throw new Error('Ollama finding is out of bounds');
     }
+    if (performance.now() > deadlineAt) throw new Error('Ollama deadline exceeded');
     return findings;
   } catch {
     throw new Error('Ollama request failed');
   } finally {
-    clearTimeout(timer);
-    clearTimeout(deadlineTimer!);
+    clearTimeout(timer!);
+    options.signal?.removeEventListener('abort', callerAbort);
   }
 }
