@@ -17,7 +17,6 @@ async function until(predicate, label) {
 const queue = new InferenceAdmission();
 let releaseFirst;
 const firstGate = new Promise(resolve => { releaseFirst = resolve; });
-const enteredFirst = (() => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; })();
 const attempts = [];
 const started = [];
 const endpoint = await listenPrivateWorkerEndpoint(request => {
@@ -26,7 +25,6 @@ const endpoint = await listenPrivateWorkerEndpoint(request => {
   attempts.push(id);
   return queue.submit(async () => {
     started.push(id);
-    if (id === 'job-01') enteredFirst.resolve();
     if (id === 'job-01') await firstGate;
     return { version: 1, id: request.id, ok: true, operation: 'infer', output: 'synthetic-ok' };
   }, { deadlineAt: performance.now() + 5_000 }).catch(error => {
@@ -36,6 +34,22 @@ const endpoint = await listenPrivateWorkerEndpoint(request => {
 });
 const clients = [];
 const cleanups = [];
+const streamFailures = [];
+function waitForClose(child, timeoutMs = 750) {
+  if (child.fixtureClosed || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { child.removeListener('close', onClose); resolve(false); }, timeoutMs);
+    const onClose = () => { clearTimeout(timer); resolve(true); };
+    child.once('close', onClose);
+  });
+}
+async function stopClient(child, firstSignal = 'SIGTERM') {
+  if (child.fixtureClosed || child.exitCode !== null || child.signalCode !== null) return;
+  try { child.kill(firstSignal); } catch { /* bounded close check reports failure */ }
+  if (await waitForClose(child)) return;
+  try { child.kill('SIGKILL'); } catch { /* bounded close check reports failure */ }
+  if (!await waitForClose(child)) throw new Error('Synthetic client teardown failed safely.');
+}
 function startClient(name) {
   const child = spawn(process.execPath, [clientPath], { shell: false, env: { PATH: process.env.PATH ?? '' }, stdio: ['pipe', 'pipe', 'ignore'] });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
@@ -47,7 +61,10 @@ function startClient(name) {
     const waiter = waiters.get(message.tag);
     if (waiter) { waiters.delete(message.tag); waiter(message); }
   });
-  child.on('error', () => undefined);
+  child.on('error', () => streamFailures.push(new Error('Synthetic client process failed safely.')));
+  child.stdin.on('error', () => streamFailures.push(new Error('Synthetic client input failed safely.')));
+  child.stdout.on('error', () => streamFailures.push(new Error('Synthetic client output failed safely.')));
+  child.on('close', () => { child.fixtureClosed = true; });
   const waitFor = key => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { waiters.delete(key); reject(new Error(`Client ${name} timed out`)); }, 2_000);
     waiters.set(key, value => { clearTimeout(timer); resolve(value); });
@@ -55,7 +72,7 @@ function startClient(name) {
   const ready = waitFor('READY');
   child.stdin.write(`${JSON.stringify(endpoint)}\n`);
   clients.push({ name, child, waitFor });
-  cleanups.push(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
+  cleanups.push(() => stopClient(child));
   return ready;
 }
 
@@ -71,7 +88,7 @@ try {
   };
   const activeCaller = clients[0];
   await send(activeCaller, 1, false);
-  await enteredFirst.promise;
+  await until(() => started.includes('job-01'), 'first handler entry');
   assert.deepEqual(queue.snapshot(), { active: true, waiting: 0 });
   console.log('PASS: first client owns the single physically active handler');
 
@@ -89,8 +106,7 @@ try {
   assert.equal(queue.snapshot().waiting, 8);
   console.log('PASS: three client processes share exactly eight waiting slots; the ninth waiting request is rejected');
 
-  activeCaller.child.kill('SIGKILL');
-  await new Promise(resolve => activeCaller.child.once('close', resolve));
+  await stopClient(activeCaller.child, 'SIGKILL');
   await pause(10);
   assert.deepEqual(queue.snapshot(), { active: true, waiting: 8 });
   assert.deepEqual(started, ['job-01']);
@@ -106,6 +122,8 @@ try {
 } catch (error) { failure = error; }
 
 releaseFirst();
-await Promise.allSettled(cleanups.map(cleanup => cleanup()));
+const cleanupResults = await Promise.allSettled(cleanups.map(cleanup => cleanup()));
+for (const result of cleanupResults) if (result.status === 'rejected') failure ??= result.reason;
+for (const streamFailure of streamFailures) failure ??= streamFailure;
 try { await endpoint.close(); } catch (error) { failure ??= error; }
 if (failure) throw failure;
