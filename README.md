@@ -16,7 +16,7 @@ Coverage is limited to wrapped STDIO traffic. Remote MCP, native file reads, ter
 
 ## Planned architecture
 
-The diagrams describe the design in the [action plan](MCP_SHIELD_ACTION_PLAN.md), not a description of fully implemented behavior. The first target is Linux x64 with CPU inference. Other platforms require their own isolation and release checks.
+The diagrams describe the planned MVP, not shipped behavior. Rules-only needs no Ollama. Rules + Ollama uses a user-installed local service at `127.0.0.1:11434`; neither mode claims OS confinement or verified no-egress behavior.
 
 ### Where MCP Shield sits
 
@@ -27,17 +27,15 @@ flowchart LR
     Client <-->|MCP over STDIO| Wrapper[MCP Shield wrapper]
     Wrapper <-->|MCP over STDIO| Server[Local MCP server]
     Server <--> Data[Server's data sources]
-    Wrapper <-->|Private local IPC| Worker[Local inference worker]
-    Worker --> Model[GGUF model on disk]
     CLI[MCP Shield CLI] -->|Configure and restore| Config[Client configuration]
     Config -.->|Starts wrapper for selected server| Wrapper
     CLI --> State[Per-user settings, model records, backups, and audit events]
     Wrapper --> State
 ```
 
-The client starts the wrapper in place of a selected local STDIO server. The wrapper starts that server and forwards MCP messages between the two. The client keeps its existing AI provider connection. The local model is a separate detector for server output, not a replacement for the client's AI provider.
+The client starts the wrapper in place of a selected local STDIO server. The wrapper starts that server and forwards MCP messages between the two. The client keeps its existing AI provider connection. Rules run locally; the optional Ollama detector is separate and does not replace the client's AI provider.
 
-Only traffic through a wrapped server passes through MCP Shield. Other local servers, remote MCP servers, native file reads, terminal output, and user prompts remain outside its coverage. The server and its data sources are also outside the inference worker's sandbox.
+Only traffic through a wrapped server passes through MCP Shield. Other local servers, remote MCP servers, native file reads, terminal output, and user prompts remain outside its coverage.
 
 ### How a protected response is processed
 
@@ -45,55 +43,40 @@ Only traffic through a wrapped server passes through MCP Shield. Other local ser
 flowchart TD
     A[Upstream server message] --> B[Bound and parse MCP frame]
     B --> C{Privacy mode snapshot}
-    C -->|Original| O[Forward unfiltered within transport limits]
-    C -->|Secrets Only| D[Check supported message and decoded fields]
+    C -->|Original legacy| O[Forward unfiltered]
+    C -->|Rules-only| D[Check supported message and decoded fields]
+    C -->|Rules + Ollama| D
     D --> E[Scan complete fields with rules and entropy checks]
-    E --> F[Split supported content into token-budgeted chunks]
-    F --> G[Queue chunks for local inference]
-    G --> H[Validate model findings against original fields]
-    H --> I[Redact tokens or block unsafe findings]
+    E --> F{Rules + Ollama enabled?}
+    F -->|No| I[Redact known spans or block unsafe findings]
+    F -->|Yes| G[Send bounded request to loopback Ollama]
+    G --> H[Validate structured findings against source spans]
+    H --> I
     I --> J[Validate output and run final secret scan]
     J --> K[Release one complete sanitized message]
     D -. Unsupported content or error .-> X[Block with safe error]
-    G -. Timeout, queue overflow, or worker failure .-> X
+    G -. Unavailable, timeout, or invalid result .-> X
     H -. Invalid or ambiguous findings .-> X
     I -. Password or private key .-> X
     J -. Validation failure .-> X
 ```
 
-Secrets Only checks supported upstream-to-client messages, including tool results and other supported protocol messages. The wrapper scans decoded fields such as `content` and `structuredContent` before chunking. Each chunk keeps a source path and offsets so findings can be checked against the original text. API keys, tokens, and JWTs are redacted when safe. Passwords, private keys, unsupported content, and findings that cannot be safely handled block the message.
+Rules-only checks supported upstream-to-client messages, including tool results and other supported protocol messages. The wrapper scans decoded fields such as `content` and supported structured fields. Known API keys, tokens, and JWTs are redacted when safe. Passwords, private keys, unsupported content, and findings that cannot be safely handled block the message. Rules can miss secrets.
 
-The wrapper buffers the complete message until all checks pass. A failure must not release partial content or switch to Original. Original requires explicit confirmation and skips scanning and inference. See [proxy and deterministic protection](MCP_SHIELD_ACTION_PLAN.md#2-build-the-proxy-and-deterministic-protection) and [large response processing](MCP_SHIELD_ACTION_PLAN.md#3-process-large-responses-within-fixed-limits).
+Rules + Ollama applies the same rules, then sends only bounded requests to the fixed loopback endpoint. Findings must be structured and map to source spans. Ollama failure never silently downgrades or releases raw output. Original is legacy and unprotected. The wrapper buffers the complete message until all checks pass.
 
-### Local LLM sandbox
+### Optional local Ollama
 
 ```mermaid
 flowchart LR
-    subgraph Host[User's machine]
-        W1[Wrapper for server A]
-        W2[Wrapper for server B]
-        Launcher[Sandbox launcher]
-        File[Verified GGUF model]
-        subgraph Sandbox[OS-confined worker process]
-            IPC[Authenticated, bounded local IPC]
-            Runtime[node-llama-cpp runtime]
-            LLM[One loaded local model]
-            IPC --> Runtime --> LLM
-        end
-        W1 <-->|Chunks and structured findings| IPC
-        W2 <-->|Chunks and structured findings| IPC
-        Launcher -->|Confine before model load| Sandbox
-        File -->|Controlled model access| Runtime
-    end
-    Download[Separate model downloader] -->|Explicitly approved provisioning| File
-    Internet[Network] -.-|Worker network access denied| Sandbox
+    Wrapper[MCP Shield wrapper] --> Rules[Local deterministic rules]
+    Rules -->|Optional contextual request| Ollama[User-installed Ollama\n127.0.0.1:11434]
+    Ollama --> Findings[Structured findings]
+    Findings --> Verify[Source-span verification]
+    Verify --> Decision[Redact or block]
 ```
 
-The planned sandbox confines the inference worker at the operating-system level before it parses or loads a GGUF file. The worker receives response chunks over authenticated private local IPC and returns structured findings. The wrapper validates those findings before using them. Multiple wrappers share one worker per user, with one active inference and up to eight waiting responses. Each chunk gets a fresh inference context.
-
-The isolation target includes denied network access, restricted filesystem access and process creation, bounded memory and scratch space, an allowlisted environment, and explicitly inherited file descriptors. Linux namespaces and seccomp are starting points; the exact controls must be proven on a supported host. The worker must not execute model-generated tools. Model downloads use a separate, endpoint-restricted provisioner and require user approval; offline inference itself does not need network access.
-
-Before Secrets Only can use a model, the exact artifact must pass runtime and sandbox validation and a separate synthetic detection benchmark. If the sandbox is unavailable, the model changes, or the worker fails, protected traffic is blocked until the applicable checks pass again. These are planned guarantees, not current verified properties. See [worker isolation](MCP_SHIELD_ACTION_PLAN.md#1-establish-the-package-and-prove-the-worker-can-be-isolated), [model operations](MCP_SHIELD_ACTION_PLAN.md#4-add-the-gguf-worker-and-model-operations), and [security verification](MCP_SHIELD_ACTION_PLAN.md#7-verify-the-release-and-package-it).
+Ollama is trusted local software, not an OS sandbox. For local-only operation, set `OLLAMA_NO_CLOUD=1` before restarting Ollama and verify its listener is loopback-only. See the [Ollama cloud FAQ](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Rules-only does not require Ollama. No verified no-egress or confinement claim is made.
 
 ## Use MCP Shield
 
@@ -126,7 +109,7 @@ mcp-shield init
 3. Review the masked configuration preview and confirm the changes. MCP Shield backs up affected configurations before applying the changes. If setup is cancelled or validation fails, the client configurations stay as they were.
 4. Restart each selected client. Use it normally and run a tool on a wrapped server to establish a connection.
 
-To limit setup to one client, pass `--clients claude`, `--clients codex`, or `--clients cursor`. To select more than one, use a comma-separated list such as `--clients claude,codex`. For example, preview a Secrets Only setup for Codex.
+To limit setup to one client, pass `--clients claude`, `--clients codex`, or `--clients cursor`. To select more than one, use a comma-separated list such as `--clients claude,codex`. For example, preview a Rules-only setup for Codex.
 
 ```sh
 mcp-shield init --clients codex --policy rules-only --dry-run
@@ -137,14 +120,13 @@ mcp-shield init --clients codex --policy rules-only --dry-run
 ```sh
 mcp-shield status
 mcp-shield policy status
-mcp-shield logs --tail 10
 ```
 
 The current `status` command reads only MCP Shield's persisted settings and model registry. It reports missing or invalid files without showing their contents. Configured policy mode does not mean that protection is active in a running client. Client coverage, observed connections, model validation and readiness, and production isolation are reported as unobserved or unverified because those checks are not implemented.
 
 Continue calling local STDIO MCP tools through your client. Rules-only can redact recognized spans and blocks detected passwords, private keys, or processing failures. Check synthetic fixtures and metadata-only events; no production protection claim is made until the mode is implemented and qualified.
 
-Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs and policy status commands are not implemented yet.
+Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs and doctor workflows are not implemented yet; policy status is a planned interface.
 
 ### Change privacy mode
 
@@ -164,15 +146,7 @@ mcp-shield policy status
 
 The former GGUF import, validation, catalog, and worker-confinement workflow is deferred. It is retained in the repository as historical scaffold and evidence, but is not part of the MVP and must not be treated as verified or as a fallback for Rules + Ollama.
 
-```sh
-mcp-shield models benchmark local-model
-```
-
 Any future GGUF qualification must remain separately gated by confinement, offline inference, and held-out synthetic benchmarks.
-
-```sh
-mcp-shield models benchmark local-model
-```
 
 This command is retained as a planning placeholder only. It does not qualify an MVP detector, activate protection, or prove isolation.
 
@@ -191,7 +165,7 @@ Catalog download and activation are deferred and are not available MVP workflows
 
 ### Troubleshoot
 
-Start with `mcp-shield doctor` and `mcp-shield logs --tail 10`.
+Status is currently the only implemented diagnostic surface; `doctor` and `logs` remain planned.
 
 | If you see | What to check |
 | --- | --- |
