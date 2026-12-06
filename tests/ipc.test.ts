@@ -105,6 +105,30 @@ describe('bounded private worker IPC contract', () => {
     }
   });
 
+  it('disconnects idle and partial clients during idempotent shutdown and removes the private directory', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(() => new Promise(() => {}));
+    const idle = createConnection(endpoint.socketPath);
+    const partial = createConnection(endpoint.socketPath);
+    idle.on('error', () => undefined);
+    partial.on('error', () => undefined);
+    await Promise.all([idle, partial].map(socket => new Promise<void>(resolve => socket.once('connect', () => resolve()))));
+    partial.write('{"version":1');
+    await Promise.all([endpoint.close(), endpoint.close()]);
+    expect(idle.destroyed).toBe(true);
+    expect(partial.destroyed).toBe(true);
+    await expect(lstat(endpoint.directory)).rejects.toThrow();
+  });
+
+  it('bounds accepted connections', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(() => new Promise(() => {}));
+    const sockets = Array.from({ length: 40 }, () => createConnection(endpoint.socketPath));
+    for (const socket of sockets) socket.on('error', () => undefined);
+    await new Promise(resolve => setTimeout(resolve, 40));
+    expect(sockets.filter(socket => socket.destroyed).length).toBeGreaterThan(0);
+    await endpoint.close();
+    for (const socket of sockets) socket.destroy();
+  });
+
   it('rejects payloads beyond frame and timeout bounds before dispatch', async () => {
     let calls = 0;
     const endpoint = await listenPrivateWorkerEndpoint(request => {
