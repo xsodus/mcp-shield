@@ -36,6 +36,7 @@ export type OllamaReadinessOptions = OllamaOptions & {
 };
 
 function refused(reason: OllamaReadinessReason): OllamaReadiness { return { ok: false, reason }; }
+function canonicalDigest(value: string): string { return value.startsWith('sha256:') ? value.slice('sha256:'.length) : value; }
 
 /**
  * Probe only the fixed local /api/tags inventory. This does not pull, load, or infer,
@@ -65,7 +66,7 @@ export async function checkOllamaReadiness(options: OllamaReadinessOptions): Pro
   const entry = named[0];
   if (entry.model !== undefined && entry.model !== modelSelector) return refused('model-ambiguous');
   if (cloudName.test(entry.name) || (entry.model !== undefined && cloudName.test(entry.model))) return refused('cloud-model-rejected');
-  if (entry.digest !== expectedDigest) return refused('digest-mismatch');
+  if (canonicalDigest(entry.digest) !== canonicalDigest(expectedDigest)) return refused('digest-mismatch');
   if (entry.details.format !== 'gguf' || (!entry.details.family && !entry.details.families?.length)) return refused('not-local-artifact');
   return { ok: true, reason: 'ready' };
 }

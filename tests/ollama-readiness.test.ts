@@ -51,7 +51,9 @@ describe('Ollama local readiness probe', () => {
     await expect(probe(tags([entry(), entry({ name: 'other:latest', model })]))).resolves.toEqual({ ok: false, reason: 'model-ambiguous' });
     await expect(probe(tags([entry({ model: 'other:latest' })]))).resolves.toEqual({ ok: false, reason: 'model-ambiguous' });
     await expect(probe(tags([entry({ digest: 'b'.repeat(64) })]))).resolves.toEqual({ ok: false, reason: 'digest-mismatch' });
+    await expect(probe(tags([entry({ digest: expectedDigest })]), { expectedDigest: `sha256:${expectedDigest}` })).resolves.toEqual({ ok: true, reason: 'ready' });
     await expect(probe(tags([entry({ digest: `sha256:${expectedDigest}` })]), { expectedDigest: `sha256:${expectedDigest}` })).resolves.toEqual({ ok: true, reason: 'ready' });
+    await expect(probe(tags([entry({ digest: `sha256:${expectedDigest}` })]))).resolves.toEqual({ ok: true, reason: 'ready' });
     await expect(probe(new Uint8Array(1024), { maxResponseBytes: 64 })).resolves.toEqual({ ok: false, reason: 'probe-failed' });
   });
 });
