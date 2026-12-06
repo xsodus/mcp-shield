@@ -66,6 +66,15 @@ test('unsupported protocol fields, sensitive identifiers and an unavailable dete
         type: 'object', additionalProperties: false,
         properties: { storage_account_key: { type: 'string' } }, required: ['storage_account_key'],
       } }] }, true, true],
+      ...['storage_key', 'storage_account_key', 'storage_access_key', 'storage_account_access_key'].map((key) => [
+        'tools/list', { tools: [{ ...tool, outputSchema: {
+          type: 'object', additionalProperties: false, properties: { [key]: { type: 'string' } }, required: [key],
+        } }] }, true, true,
+      ]),
+      ['tools/list', { tools: [{ ...tool, outputSchema: {
+        type: 'object', additionalProperties: false,
+        properties: { storage_account_key_label: { type: 'string' } }, required: ['storage_account_key_label'],
+      } }] }, true, false],
       ['tools/list', { tools: [] }, false, false],
       ['initialize', { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: raw, version: '1' } }, true, false],
       ['tools/call', { content: [{ type: 'text', text: 'password = fixture-only' }], structuredContent: { record: raw } }, true, true],

@@ -22,7 +22,7 @@ const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
 // Provider-specific structured fields are denied only by their normalized exact name.
 // This supplements (and does not replace) the existing conservative generic rule.
 const credentialFieldNames = new Set([
-  'storageaccountkey', 'storageaccesskey', 'storagekey', 'accountkey',
+  'storageaccountkey', 'storageaccesskey', 'storageaccountaccesskey', 'storagekey', 'accountkey',
   'awssecretaccesskey', 'awssessiontoken', 'clientsecret', 'serviceprincipalsecret',
   'sassignature', 'sastoken', 'npmtoken', 'anthropicapikey', 'openaiapikey',
 ]);
