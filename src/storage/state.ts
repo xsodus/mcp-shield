@@ -7,20 +7,23 @@ import { z } from 'zod';
 const positive = z.number().int().positive().safe();
 export const settingsSchema = z.strictObject({
   version: z.literal(1),
-  mode: z.enum(['rules-only', 'original']),
+  mode: z.enum(['rules-only', 'rules+ollama', 'original']),
   originalConfirmed: z.literal(true).optional(),
   activeModel: z.string().min(1).max(128).nullable(),
+  ollama: z.strictObject({ model: z.string().min(1).max(128), digest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/), localOnlyAssurance: z.literal(true) }).nullable().optional(),
   limits: z.strictObject({
     contextTokens: positive, targetTokens: positive, overlapTokens: z.number().int().nonnegative().safe(),
     outputReserveTokens: positive, safetyReserveTokens: positive, maxActiveInference: z.literal(1),
     maxWaitingResponses: z.number().int().nonnegative().safe(), idleTimeoutMs: positive,
     chunkDeadlineMs: positive, responseDeadlineMs: positive, maxFrameBytes: positive, maxResponseTokens: positive,
   }).refine((v) => v.overlapTokens < v.targetTokens && v.targetTokens + v.outputReserveTokens + v.safetyReserveTokens <= v.contextTokens && v.chunkDeadlineMs <= v.responseDeadlineMs),
-}).refine((s) => (s.mode === 'original') === (s.originalConfirmed === true));
+}).refine((s) => (s.mode === 'original') === (s.originalConfirmed === true))
+  .refine((s) => s.mode !== 'rules+ollama' || s.ollama !== null && s.ollama !== undefined);
 export type Settings = z.infer<typeof settingsSchema>;
 const legacySettingsSchema = z.strictObject({
   version: z.literal(1), mode: z.literal('secrets-only'),
   activeModel: z.string().min(1).max(128).nullable(),
+  ollama: z.null().optional(),
   limits: z.strictObject({
     contextTokens: positive, targetTokens: positive, overlapTokens: z.number().int().nonnegative().safe(),
     outputReserveTokens: positive, safetyReserveTokens: positive, maxActiveInference: z.literal(1),
@@ -29,7 +32,7 @@ const legacySettingsSchema = z.strictObject({
   }).refine((v) => v.overlapTokens < v.targetTokens && v.targetTokens + v.outputReserveTokens + v.safetyReserveTokens <= v.contextTokens && v.chunkDeadlineMs <= v.responseDeadlineMs),
 });
 export const defaultSettings: Settings = {
-  version: 1, mode: 'rules-only', activeModel: null,
+  version: 1, mode: 'rules-only', activeModel: null, ollama: null,
   limits: { contextTokens: 4096, targetTokens: 2048, overlapTokens: 256, outputReserveTokens: 1024,
     safetyReserveTokens: 512, maxActiveInference: 1, maxWaitingResponses: 8, idleTimeoutMs: 300000,
     chunkDeadlineMs: 10000, responseDeadlineMs: 60000, maxFrameBytes: 1048576, maxResponseTokens: 50000 },
@@ -126,8 +129,8 @@ export class StateStore {
   }
 
   // Serialize the final Original authorization and stdout write with policy changes.
-  async withSettingsForRelease(release: (current: Settings) => void): Promise<void> {
-    await this.locked('settings', async () => { release(await this.readSettings()); });
+  async withSettingsForRelease(release: (current: Settings) => void | Promise<void>): Promise<void> {
+    await this.locked('settings', async () => { await release(await this.readSettings()); });
   }
 
   async updateSettings(change: (current: Settings) => Settings): Promise<Settings> {
@@ -154,7 +157,7 @@ export class StateStore {
       catch { throw new StateError('Invalid settings.json; forwarding must remain disabled. Restore a valid backup or move the file aside and reconfigure.'); }
       const current = settingsSchema.safeParse(parsed);
       if (current.success) {
-        const next = { ...current.data, mode: 'rules-only' as const };
+        const next = { ...current.data, mode: 'rules-only' as const, ollama: null };
         delete next.originalConfirmed;
         await this.writeAtomic('settings.json', next);
         return next;

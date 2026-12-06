@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { OutputSchema } from '../policy/output-schema.js';
-import { inspect } from '../policy/response.js';
+import { inspect, inspectWithOllama } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
@@ -51,7 +51,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
   let initialized = false;
   let catalog: Map<string, OutputSchema | undefined> | undefined;
   let catalogMode: Settings['mode'] | undefined;
-  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings; cancelled: boolean }>();
+  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings; cancelled: boolean; controller: AbortController }>();
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -106,6 +106,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         if (cancelled !== undefined) {
           if (cancelled.method === 'initialize') throw new Error('Initialization cannot be cancelled');
           cancelled.cancelled = true;
+          cancelled.controller.abort();
           if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
             await new Promise<void>((resolve, reject) => {
               child.stdin.once('drain', resolve);
@@ -129,7 +130,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         const params = 'params' in request ? request.params : null;
         const name = params && typeof params === 'object' && 'name' in params && typeof params.name === 'string' ? params.name : '';
         const eligible = generation === 0 || (catalogMode === settings.mode && catalog?.has(name) === true);
-        pending.set(key, { id, method: request.method, name, generation, eligible, settings, cancelled: false });
+        pending.set(key, { id, method: request.method, name, generation, eligible, settings, cancelled: false, controller: new AbortController() });
       }
       if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
@@ -162,7 +163,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const release = (current: Settings, outputReady = true): void => {
+      const release = async (current: Settings, outputReady = true): Promise<void> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         try {
@@ -171,7 +172,11 @@ export async function wrap(command: string, args: string[], state = new StateSto
               frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
-          outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
+          if (entry.settings.mode === 'rules+ollama') {
+            outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), { signal: entry.controller.signal });
+          } else {
+            outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
+          }
           if (entry.settings.mode === 'rules-only' &&
               frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
             throw new Error('Response deadline expired');
@@ -204,7 +209,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
       else {
         const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
         const outputReady = await waitForStdoutCapacity(deadlineAt);
-        release(await state.readSettings(), outputReady);
+        await release(await state.readSettings(), outputReady);
       }
     }
   })().catch((error: unknown) => {

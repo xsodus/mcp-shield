@@ -1,8 +1,11 @@
 import { compileSchema, type OutputSchema } from './output-schema.js';
-import { mapToolResultFields } from '../chunking/source-map.js';
+import { mapToolResultFields, collectToolResultFields } from '../chunking/source-map.js';
 import { z } from 'zod';
 import { isSensitiveSchemaKey, scanKnown } from '../scanner/known.js';
 import type { Settings } from '../storage/state.js';
+import { checkOllamaReadiness } from '../inference/ollama-readiness.js';
+import { orchestrateOllamaField } from './ollama-orchestration.js';
+import type { OllamaTransport } from '../inference/ollama.js';
 
 const textBlock = z.strictObject({ type: z.literal('text'), text: z.string() });
 const envelope = z.strictObject({
@@ -101,4 +104,36 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
   message.result.content = mapped.content;
   if (mapped.structuredContent !== undefined) message.result.structuredContent = mapped.structuredContent;
   return response.parse(message);
+}
+
+/** Opt-in contextual path. Complete supported fields only; any failure blocks the response. */
+export async function inspectWithOllama(value: unknown, method: unknown, settings: Settings,
+  catalog: Map<string, OutputSchema | undefined>, schema?: OutputSchema,
+  runtime: { transport?: OllamaTransport; signal?: AbortSignal } = {}): Promise<unknown> {
+  if (settings.mode !== 'rules+ollama' || !settings.ollama) throw new Error('Ollama mode is not configured');
+  const rulesSettings: Settings = { ...settings, mode: 'rules-only', ollama: null };
+  const deterministic = inspect(structuredClone(value), method, rulesSettings, catalog, schema);
+  if (method !== 'tools/call') return deterministic;
+  const readiness = await checkOllamaReadiness({ model: settings.ollama.model, expectedDigest: settings.ollama.digest,
+    localOnlyAssurance: settings.ollama.localOnlyAssurance, allowedModel: settings.ollama.model,
+    timeoutMs: Math.min(settings.limits.responseDeadlineMs, 5000), maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
+    transport: runtime.transport, signal: runtime.signal });
+  if (!readiness.ok) throw new Error('Ollama readiness refused');
+  const deterministicMessage = response.parse(deterministic);
+  const fields = collectToolResultFields(deterministicMessage.result, schema);
+  if (fields.length > 64 || fields.reduce((sum, field) => sum + field.text.length, 0) > 262144) throw new Error('Ollama response exceeds bound');
+  const replacements = new Map<string, string>();
+  for (const field of fields) {
+    if (field.text.length === 0 || field.text.length > 65536) throw new Error('Unsupported Ollama field');
+    const result = await orchestrateOllamaField(settings.ollama.model, field, {
+      allowedModel: settings.ollama.model, timeoutMs: Math.min(settings.limits.responseDeadlineMs, 10000),
+      maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
+      transport: runtime.transport, signal: runtime.signal,
+    });
+    const safe = result.get(field.path);
+    if (safe === undefined) throw new Error('Ollama field was not verified');
+    replacements.set(field.path, safe);
+  }
+  const parsed = response.parse(value);
+  return { ...parsed, result: mapToolResultFields(parsed.result, schema, (text, path) => replacements.get(path) ?? text) };
 }
