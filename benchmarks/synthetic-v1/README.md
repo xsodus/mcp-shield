@@ -12,30 +12,32 @@ Regenerate with `node benchmarks/synthetic-v1/generate.mjs`. Validate suite stru
 
 Run the checked-in math fixture with `node benchmarks/synthetic-v1/report.mjs benchmarks/synthetic-v1/measurements.sample.json`.
 
-## Q02 evidence completeness contract
+## Partial Q02 evidence schema check
 
 `evidence-contract.mjs` checks whether a proposed Q02 evidence record contains
-the required provenance, separate deterministic-only and combined detector
-scores, and combined mode's contextual-only scores, with per-language and
-cross-boundary TP/FP/FN plus sample counts, clean and schema counts, and
-per-target resource summaries. Required performance targets
-are 1k, 12k, and 50k tokens, each with at least 20 successful measured requests,
-a counted cold-start sample, P50/P95 latency, CPU time and utilization (with
-logical-CPU denominator and sample interval), and peak RAM. The 50k record must
-include both deadlines and fit the documented memory budget. Host OS/architecture/
-CPU/RAM, immutable model/runtime/tokenizer/template/settings, commit, and fixture
-SHA-256 are required. Include actual tokenizer crossing evidence in the scored
-cross-boundary subset; fixture annotations alone do not count.
+`evidence-contract.mjs` performs a bounded schema check only. It reads at most
+1,000,001 bytes from one no-follow, nonblocking regular-file descriptor, requires
+UTF-8 JSON, and emits fixed diagnostics without echoing input. Version 1 requires
+Linux x64 host metadata, explicit commit/model/fixture SHA-256 strings, separate
+deterministic-only, combined-output, and contextual-only score groups, integer
+per-language and cross-boundary TP/FP/FN/sample counts, clean/schema counts, and
+1k/12k/50k summaries. Summaries require at least 20 successful requests, integer
+cold-start sample counts, P50/P95 latency and CPU time, peak RAM, and CPU average
+and peak with a logical-CPU denominator and sample interval. Inconsistent
+percentiles or CPU average/peak values are rejected.
 
-The command exits 1 and reports `NOT_QUALIFIED` when the record is incomplete.
-Complete fields produce only `EVIDENCE_COMPLETE_REQUIRES_REVIEW`; this helper
-does not evaluate the Q02 quality floors or qualify a model. `evidence.sample.json`
-is deliberately an incomplete all-placeholder example, contains no measurements,
-and must remain `NOT_QUALIFIED`. The helper performs no inference, network access,
-Slack calls, or host probes. Run `npm run check:benchmark-evidence` for the
-synthetic-only negative example.
+An incomplete schema returns `NOT_QUALIFIED`. A document that passes these
+limited field and consistency checks returns `PARTIAL_SCHEMA_VALID`. That status
+never means Q02 is complete or a model is qualified. The checker explicitly
+lists missing Q02 gate evidence: actual token sizes and demonstrated tokenizer
+crossings without byte-cap truncation; per-type recall and quality floors;
+preserved PII/non-secret context and full schema compliance; fault, block, and
+unsafe-forward outcomes; and observed 50k per-chunk/whole-response maximums
+against deadlines and memory budget. It also does not validate actual inference,
+held-out scoring, or confinement. `evidence.sample.json` contains only placeholder
+values and no measurements; it must remain `NOT_QUALIFIED`. The helper performs
+no inference or network access.
 
-For boundary acceptance, record genuine local Slack STDIO adapter results only
-after the confinement and model gates pass. HTTP MCP remains an unsupported,
-unwrapped boundary and must be recorded as `unsupported-unprotected`, never as
-protected coverage. Do not include credentials, raw Slack content, or logs.
+Slack acceptance is a separate later track and is not part of this schema check
+or a Q02 requirement. No credentials, raw Slack content, or logs belong in an
+evidence record.
