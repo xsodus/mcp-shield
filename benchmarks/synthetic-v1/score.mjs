@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
 // Scores deterministic synthetic span observations only; this is not model accuracy.
 const TYPES = new Set(['api-key', 'jwt', 'token', 'password', 'private-key', 'custom-credential']);
 const LANGUAGES = new Set(['en', 'th', 'mixed']);
@@ -14,10 +17,14 @@ function ratio(n, d) { return d === 0 ? null : n / d; }
 export function score(input) {
   if (!input || input.schemaVersion !== 1 || input.label !== 'synthetic' || !Array.isArray(input.observations)) throw new Error('invalid synthetic observation document');
   const buckets = new Map();
-  let protectedFailClosed = 0;
+  let protectedBlocked = 0;
+  let protectedFailed = 0;
+  const ids = new Set();
   for (const row of input.observations) {
-    if (!row || typeof row.id !== 'string' || !LANGUAGES.has(row.language) || !Array.isArray(row.expected) || !Array.isArray(row.actual) || !['passed', 'blocked'].includes(row.protectedOutcome)) throw new Error('invalid observation');
-    if (row.protectedOutcome === 'blocked') protectedFailClosed++;
+    if (!row || typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id) || !LANGUAGES.has(row.language) || !Array.isArray(row.expected) || !Array.isArray(row.actual) || !['passed', 'blocked', 'failed'].includes(row.protectedOutcome)) throw new Error('invalid observation');
+    ids.add(row.id);
+    if (row.protectedOutcome === 'blocked') protectedBlocked++;
+    if (row.protectedOutcome === 'failed') protectedFailed++;
     for (const span of [...row.expected, ...row.actual]) validateSpan(span, 'observation');
     const types = new Set([...row.expected, ...row.actual].map(s => s.type));
     for (const type of types) {
@@ -33,11 +40,23 @@ export function score(input) {
   const metrics = {};
   for (const [group, b] of [...buckets].sort(([a], [b]) => a.localeCompare(b))) {
     const precision = ratio(b.tp, b.tp + b.fp), recall = ratio(b.tp, b.tp + b.fn);
-    metrics[group] = { ...b, precision, recall, f1: precision === null || recall === null || precision + recall === 0 ? (precision === 0 && recall === 0 ? 0 : null) : 2 * precision * recall / (precision + recall) };
+    const f1Denominator = 2 * b.tp + b.fp + b.fn;
+    metrics[group] = { ...b, precision, recall, f1: ratio(2 * b.tp, f1Denominator) };
   }
   const clean = input.observations.filter(row => row.expected.length === 0);
-  const cleanFalsePositives = clean.reduce((n, row) => n + row.actual.length, 0);
+  const cleanFalsePositives = clean.reduce((n, row) => n + new Set(row.actual.map(key)).size, 0);
   return { label: 'SYNTHETIC FIXTURE RESULT — not model accuracy', metrics, cleanFalsePositives,
     cleanRows: clean.length, cleanFalsePositiveRate: clean.length ? clean.filter(row => row.actual.length > 0).length / clean.length : null,
-    protectedOutcomes: { blockedFailClosed: protectedFailClosed, total: input.observations.length } };
+    protectedOutcomes: { blocked: protectedBlocked, failed: protectedFailed, total: input.observations.length } };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    if (process.argv.length !== 3) throw new Error('usage: node benchmarks/synthetic-v1/score.mjs <observations.json>');
+    const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+    process.stdout.write(`${JSON.stringify(score(input), null, 2)}\n`);
+  } catch {
+    process.stderr.write('synthetic scorer rejected the input or invocation\n');
+    process.exitCode = 1;
+  }
 }

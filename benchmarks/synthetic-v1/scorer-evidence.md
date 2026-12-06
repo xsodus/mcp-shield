@@ -1,17 +1,15 @@
-# Offline scorer evidence
+# Offline scorer verification
 
-All observations below are deterministic synthetic fixtures. They are not model accuracy measurements.
+These checks use deterministic synthetic observations only; they are not model accuracy measurements. Verification is recorded at the final pushed source head in PR #21's `## Manual verification` section.
 
-## Exact-head local evidence
+## Exact-head local checks
 
-At exact source head `33e8c5536abfd9ef56ec0c1f46fccbbd51403474`:
-
-- `npm test -- --run tests/benchmark-score.test.ts` — passed, 3 tests.
-- `npm run typecheck` — passed.
 - `npm run lint` — passed.
-- The same manual scorer command ran successfully at that head; it reported synthetic counts: en/api-key 1/0/0 TP/FP/FN, mixed/password 1/1/0, th/token 0/0/1; one clean row, zero clean false positives; one protected blocked outcome among four rows.
-
-## Built artifact evidence
-
+- `npm run typecheck` — passed.
+- `npm test` — 14 files, 84 tests passed.
 - `npm run build` — passed.
-- `node dist/cli/index.js --help` — passed and printed CLI help. The scorer is a standalone `.mjs` benchmark utility and is not wired into the production CLI. This smoke check says nothing about inference, containment, or model quality.
+- `npm run test:e2e` — 18 tests passed.
+- `node benchmarks/synthetic-v1/score.mjs benchmarks/synthetic-v1/observations.sample.json` — passed; explicitly labeled synthetic. Counts: en/api-key TP/FP/FN 1/0/0; mixed/password 1/1/0; th/token 0/0/1. One clean row, zero clean false positives; one blocked and zero failed protected outcomes across four rows.
+- `node dist/cli/index.js --help` — built CLI smoke check passed.
+
+The scorer remains a standalone fixture utility and is not wired into production inference or the CLI.
