@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const MAX_ROWS = 50_000;
@@ -10,6 +10,34 @@ const MAX_RSS_BYTES = 1_099_511_627_776;
 
 function boundedInteger(value, min, max) {
   return Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+export function loadDocument(path) {
+  let fd;
+  let parsed;
+  let failed = false;
+  try {
+    const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+    fd = openSync(path, flags);
+    if (!fstatSync(fd).isFile()) throw new Error('not a regular file');
+    const bytes = Buffer.allocUnsafe(MAX_DOCUMENT_BYTES + 1);
+    let length = 0;
+    while (length < bytes.length) {
+      const count = readSync(fd, bytes, length, bytes.length - length, null);
+      if (count === 0) break;
+      length += count;
+    }
+    if (length > MAX_DOCUMENT_BYTES) throw new Error('document too large');
+    parsed = JSON.parse(bytes.subarray(0, length).toString('utf8'));
+  } catch {
+    failed = true;
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { failed = true; }
+    }
+  }
+  if (failed) throw new Error('synthetic measurement report rejected the input or invocation');
+  return parsed;
 }
 
 function percentile(sorted, p) {
@@ -83,8 +111,7 @@ export function report(input) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv.length !== 3) throw new Error('usage: node benchmarks/synthetic-v1/report.mjs <measurements.json>');
-    if (statSync(process.argv[2]).size > MAX_DOCUMENT_BYTES) throw new Error('document too large');
-    const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+    const input = loadDocument(process.argv[2]);
     process.stdout.write(`${JSON.stringify(report(input), null, 2)}\n`);
   } catch {
     process.stderr.write('synthetic measurement report rejected the input or invocation\n');

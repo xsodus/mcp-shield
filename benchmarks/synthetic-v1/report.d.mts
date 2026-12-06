@@ -8,6 +8,7 @@ export interface SyntheticMeasurement {
   cpuSystemUs?: number;
   peakRssBytes?: number | null;
 }
+export function loadDocument(path: string): { schemaVersion: 1; label: 'synthetic'; observations: SyntheticMeasurement[] };
 export function report(input: { schemaVersion: 1; label: 'synthetic'; observations: SyntheticMeasurement[] }): {
   label: string;
   semantics: Record<string, string>;
