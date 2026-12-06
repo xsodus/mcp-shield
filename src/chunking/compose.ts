@@ -8,6 +8,7 @@ export interface FieldPlanLimits {
   maxFields: number;
   maxWindows: number;
   maxRenderedPromptTokens: number;
+  maxRenderedPromptCodeUnits: number;
   /** Total candidate prompt renders across all fields, including rejected sizes. */
   maxPlanningSteps: number;
   /** Bounds individual preferred units; cuts remain soft for the continuous plan. */
@@ -19,7 +20,7 @@ export interface FieldPlanInput {
   /** Hints belong to the caller. An omitted field hint uses plain-text; unknown paths fail closed. */
   hints?: ReadonlyMap<string, PartitionHint>;
   tokenizer: Tokenizer;
-  window: Omit<WindowInput, 'path' | 'text' | 'tokenizer' | 'preferredCuts' | 'maxWindows' | 'maxRenderedPromptTokens' | 'renderPrompt'>;
+  window: Omit<WindowInput, 'path' | 'text' | 'tokenizer' | 'preferredCuts' | 'tokenBoundaries' | 'maxWindows' | 'maxRenderedPromptTokens' | 'renderPrompt'>;
   limits: FieldPlanLimits;
   /** Context is passed separately and has no source path or writable span. */
   readonlyContext?: string;
@@ -27,11 +28,19 @@ export interface FieldPlanInput {
 }
 
 const formats = new Set<SourceFormat>(['plain-text', 'markdown', 'chat', 'issue', 'code']);
+const requiredLimitKeys: readonly (keyof FieldPlanLimits)[] = [
+  'maxTotalCodeUnits', 'maxReadOnlyContextCodeUnits', 'maxFields', 'maxWindows',
+  'maxRenderedPromptTokens', 'maxRenderedPromptCodeUnits', 'maxPlanningSteps', 'maxUnitLength',
+];
 
 function validateLimits(limits: FieldPlanLimits): void {
-  for (const [name, value] of Object.entries(limits)) {
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits)) throw new Error('Invalid plan caps');
+  for (const name of requiredLimitKeys) {
+    if (!Object.hasOwn(limits, name)) throw new Error(`Missing ${name} cap`);
+    const value = limits[name];
     if (!Number.isSafeInteger(value) || value < 1) throw new Error(`Invalid ${name} cap`);
   }
+  if (Object.keys(limits).some(key => !requiredLimitKeys.includes(key as keyof FieldPlanLimits))) throw new Error('Unknown plan cap');
 }
 
 /**
@@ -69,6 +78,7 @@ export function planFields(input: FieldPlanInput): PlannedWindow[] {
   let renderedBudget = 0;
   let planningSteps = 0;
   let renderedWorkBudget = 0;
+  let renderedCodeUnits = 0;
   const boundedTokenizer: Tokenizer = {
     boundaries: text => input.tokenizer.boundaries(text),
     countRenderedPromptTokens: prompt => {
@@ -83,8 +93,9 @@ export function planFields(input: FieldPlanInput): PlannedWindow[] {
   for (const field of input.fields) {
     const hint = input.hints?.get(field.path) ?? { format: 'plain-text' as const, maxUnitLength: input.limits.maxUnitLength };
     const units = partitionSourceField(field, { ...hint, maxUnitLength: Math.min(hint.maxUnitLength, input.limits.maxUnitLength) });
-    const tokenBoundaries = new Set(boundedTokenizer.boundaries(field.text));
-    const preferredCuts = units.slice(0, -1).map(unit => unit.end).filter(cut => tokenBoundaries.has(cut));
+    const tokenBoundaries = boundedTokenizer.boundaries(field.text);
+    const tokenBoundarySet = new Set(tokenBoundaries);
+    const preferredCuts = units.slice(0, -1).map(unit => unit.end).filter(cut => tokenBoundarySet.has(cut));
     const remainingWindows = input.limits.maxWindows - result.length;
     const remainingRendered = input.limits.maxRenderedPromptTokens - renderedBudget;
     if (remainingWindows < 1 && field.text.length > 0) throw new Error('Window count cap exceeded');
@@ -93,20 +104,25 @@ export function planFields(input: FieldPlanInput): PlannedWindow[] {
       path: field.path,
       text: field.text,
       tokenizer: boundedTokenizer,
+      tokenBoundaries,
       preferredCuts,
       maxWindows: Math.max(1, remainingWindows),
       maxRenderedPromptTokens: Math.max(1, remainingRendered),
       renderPrompt: source => {
         planningSteps++;
         if (planningSteps > input.limits.maxPlanningSteps) throw new Error('Total planning work cap exceeded');
-        return input.renderPrompt(source, readonlyContext);
+        const prompt: unknown = input.renderPrompt(source, readonlyContext);
+        if (typeof prompt !== 'string') throw new Error('Rendered prompt must be a string');
+        renderedCodeUnits += prompt.length;
+        if (renderedCodeUnits > input.limits.maxRenderedPromptCodeUnits) throw new Error('Rendered prompt character cap exceeded');
+        return prompt;
       },
     });
     renderedBudget += planned.reduce((sum, window) => sum + window.promptTokens, 0);
     if (renderedBudget > input.limits.maxRenderedPromptTokens || result.length + planned.length > input.limits.maxWindows) {
       throw new Error('Field plan budget exceeded');
     }
-    result.push(...planned);
+    for (const window of planned) result.push(window);
   }
   return result;
 }

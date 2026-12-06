@@ -16,6 +16,8 @@ export interface WindowInput {
   renderPrompt: (chunk: { path: string; text: string; start: number; end: number }) => string;
   /** Preferred absolute field cuts. They influence boundaries but do not partition coverage. */
   preferredCuts?: readonly number[];
+  /** Reuse already produced source boundaries after the normal shape validation. */
+  tokenBoundaries?: readonly number[];
   /** Optional aggregate limits for callers composing plans across fields. */
   maxWindows?: number;
   maxRenderedPromptTokens?: number;
@@ -32,7 +34,7 @@ export interface PlannedWindow {
   tokenEnd: number;
 }
 
-function validBoundaries(text: string, offsets: number[]): void {
+function validBoundaries(text: string, offsets: readonly number[]): void {
   if (offsets.length === 0 || offsets[0] !== 0 || offsets.at(-1) !== text.length) {
     throw new Error('Tokenizer boundaries must cover the source');
   }
@@ -67,7 +69,7 @@ export function planWindows(input: WindowInput): PlannedWindow[] {
   for (const cap of [input.maxWindows, input.maxRenderedPromptTokens]) {
     if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 1)) throw new Error('Invalid plan cap');
   }
-  const boundaries = tokenizer.boundaries(text);
+  const boundaries = input.tokenBoundaries ?? tokenizer.boundaries(text);
   validBoundaries(text, boundaries);
   const tokenIndex = new Map(boundaries.map((offset, index) => [offset, index]));
   const preferred = input.preferredCuts ?? [];

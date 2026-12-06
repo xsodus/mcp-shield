@@ -29,6 +29,7 @@ const windows = planFields({
     maxFields: 8,
     maxWindows: 50,
     maxRenderedPromptTokens: 2000,
+    maxRenderedPromptCodeUnits: 2000,
     maxPlanningSteps: 500,
     maxUnitLength: 100,
   },
