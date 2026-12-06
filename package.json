@@ -20,6 +20,7 @@
     "test:e2e": "node --test tests/e2e/*.e2e.mjs",
     "test:pack-smoke": "node scripts/package-smoke.mjs",
     "manual:p03": "node tests/manual/p03-policy-acceptance.mjs",
+    "manual:config-preview": "node tests/manual/config-preview.mjs",
     "check:worker-confinement": "node scripts/worker-confinement-preflight.mjs"
   },
   "dependencies": {

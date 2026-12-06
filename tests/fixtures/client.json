@@ -1,5 +1,7 @@
 {
   "mcpServers": {
-    "synthetic": { "command": "node", "args": ["tests/fixtures/server.mjs"] }
+    "synthetic": { "command": "node", "args": ["tests/fixtures/server.mjs"] },
+    "remote-synthetic": { "type": "http", "url": "https://example.invalid/mcp" },
+    "unsupported-synthetic": { "url": "https://example.invalid/ambiguous" }
   }
 }
