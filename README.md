@@ -125,13 +125,14 @@ Start with `mcp-shield doctor` and `mcp-shield logs --tail 10`.
 
 ### Restore client settings and uninstall
 
-Run restore while MCP Shield is still installed. The command previews the affected entries and asks for confirmation.
+Transactional setup and restore are not implemented yet. The current restore work is a read-only, in-memory planner for synthetic JSON only; it does not discover or read client configs, write files, create backups, or apply changes. I02 remains open. The explicit fixture can be run with `npm run build && npm run manual:restore-preview` and reports only ordinal statuses and fixed counts.
 
 ```sh
+# Planned interface; not currently available
 mcp-shield restore --clients claude,codex,cursor
 ```
 
-List only the clients you want to restore. If restore reports a config conflict, review the named entry and resolve the conflict before continuing. Restore preserves other clients and registered models. Restart the restored clients, then uninstall the CLI if you no longer need it.
+The command above documents the intended interface only. Do not use it as an available workflow. Batch journaling, recovery, file replacement, user confirmation, client selection and live acceptance remain outstanding.
 
 ```sh
 npm uninstall -g mcp-shield
