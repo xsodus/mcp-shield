@@ -122,4 +122,30 @@ describe('supported tool result source mapping', () => {
     expect(units.every(unit => unit.end - unit.start <= 17)).toBe(true);
     expect(() => partitionSourceField(field, { format: 'plain-text', maxUnitLength: 0 })).toThrow();
   });
+
+  it('uses explicit section, message, comment, and function boundaries even below the size limit', () => {
+    const examples = [
+      { format: 'markdown' as const, text: '# A\nbody\n# B\nbody', next: '# B' },
+      { format: 'chat' as const, text: 'user: one\n\nassistant: two', next: 'assistant: two' },
+      { format: 'issue' as const, text: 'Issue body\n\nComment: Thai ภาษาไทย', next: 'Comment: Thai' },
+      { format: 'code' as const, text: 'function one() {\n  return 1;\n}\nfunction two() {}', next: 'function two()' },
+    ];
+    for (const example of examples) {
+      const units = partitionSourceField({ path: '/content/0/text', text: example.text }, {
+        format: example.format, maxUnitLength: 500,
+      });
+      expect(units[1].start).toBe(example.text.indexOf(example.next));
+      expect(units.map(unit => unit.text).join('')).toBe(example.text);
+    }
+  });
+
+  it('handles a long field with many line boundaries without argument-limit failure', () => {
+    const text = `${'x\n'.repeat(150_000)}z`;
+    const units = partitionSourceField({ path: '/content/0/text', text }, {
+      format: 'plain-text', maxUnitLength: 300_000,
+    });
+    expect(units).toHaveLength(2);
+    expect(units[0].end).toBe(300_000);
+    expect(units.map(unit => unit.text).join('')).toBe(text);
+  });
 });

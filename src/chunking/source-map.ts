@@ -34,7 +34,7 @@ export function partitionSourceField(field: SourceField, hint: PartitionHint): A
   const { text, path } = field;
   if (text.length === 0) return [];
 
-  const preferred = new Set<number>();
+  const preferred: number[] = [];
   if (hint.format !== 'plain-text') {
     let lineStart = 0;
     while (lineStart < text.length) {
@@ -42,28 +42,41 @@ export function partitionSourceField(field: SourceField, hint: PartitionHint): A
       while (lineEnd < text.length && text[lineEnd] !== '\n') lineEnd++;
       const line = text.slice(lineStart, lineEnd).replace(/\r$/, '');
       const next = lineEnd < text.length ? lineEnd + 1 : lineEnd;
-      if (hint.format === 'markdown' && /^\s{0,3}#{1,6}\s/.test(line)) preferred.add(lineStart);
-      if ((hint.format === 'chat' || hint.format === 'issue') && line.trim() === '') preferred.add(next);
-      if (hint.format === 'code' && (line.trim() === '' || /^\s*[}\])]/.test(line))) preferred.add(next);
+      if (hint.format === 'markdown' && lineStart > 0 && /^\s{0,3}#{1,6}\s/.test(line)) preferred.push(lineStart);
+      if ((hint.format === 'chat' || hint.format === 'issue') && line.trim() === '') preferred.push(next);
+      if (hint.format === 'code' && (line.trim() === '' || /^\s*[}\])]/.test(line))) preferred.push(next);
       lineStart = next;
     }
   }
 
   // Every line edge is a safe fallback, including CRLF as one delimiter.
-  const lineEdges = new Set<number>([text.length]);
-  for (let i = 0; i < text.length; i++) if (text[i] === '\n') lineEdges.add(i + 1);
+  const lineEdges: number[] = [];
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') lineEdges.push(i + 1);
+  if (lineEdges.at(-1) !== text.length) lineEdges.push(text.length);
   const units: AnalysisUnit[] = [];
   let start = 0;
+  let preferredCursor = 0;
+  let lineCursor = 0;
   while (start < text.length) {
     const limit = Math.min(text.length, start + hint.maxUnitLength);
-    let end = limit;
-    if (end < text.length) {
+    let end: number;
+    {
       const safe = (offset: number) => !(offset > 0 && offset < text.length &&
         /[\uD800-\uDBFF]/.test(text[offset - 1]) && /[\uDC00-\uDFFF]/.test(text[offset]));
       const safeEdge = (offset: number) => safe(offset) && !(text[offset - 1] === '\r' && text[offset] === '\n');
-      const preferredEdges = [...preferred].filter(offset => offset > start && offset <= limit && safeEdge(offset));
-      const lineCandidates = [...lineEdges].filter(offset => offset > start && offset <= limit && safeEdge(offset));
-      end = preferredEdges.length ? Math.max(...preferredEdges) : lineCandidates.length ? Math.max(...lineCandidates) : limit;
+      while (preferredCursor < preferred.length && preferred[preferredCursor] <= start) preferredCursor++;
+      if (preferredCursor < preferred.length && preferred[preferredCursor] <= limit && safeEdge(preferred[preferredCursor])) {
+        // End the unit at the next caller-selected semantic boundary. This
+        // deliberately splits short multi-section fields too.
+        end = preferred[preferredCursor];
+      } else {
+        let lineCandidate = 0;
+        while (lineCursor < lineEdges.length && lineEdges[lineCursor] <= limit) {
+          if (lineEdges[lineCursor] > start && safeEdge(lineEdges[lineCursor])) lineCandidate = lineEdges[lineCursor];
+          lineCursor++;
+        }
+        end = lineCandidate || limit;
+      }
       if (!safeEdge(end)) end--;
     }
     if (end <= start) throw new Error('Partitioner did not make forward progress');
