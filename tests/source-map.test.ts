@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { collectToolResultFields, mapToolResultFields } from '../src/chunking/source-map.js';
+import { planWindows, type Tokenizer } from '../src/chunking/windows.js';
+import { compileSchema } from '../src/policy/output-schema.js';
+
+const string = { type: 'string' };
+const object = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, properties });
+
+const tokenizer: Tokenizer = {
+  boundaries(text) {
+    const offsets = [0];
+    for (let i = 0; i < text.length;) {
+      i += text.codePointAt(i)! > 0xffff ? 2 : 1;
+      offsets.push(i);
+    }
+    return offsets;
+  },
+  countRenderedPromptTokens(prompt) { return prompt.length; },
+};
+
+describe('supported tool result source mapping', () => {
+  it('maps decoded content and structured strings to distinct canonical pointers', () => {
+    const value = 'escaped \\ path 🐘 ภาษาไทย';
+    const schema = compileSchema(object({ 'a/b~c': object({ first: string, second: string }) }), () => {});
+    const fields = collectToolResultFields({
+      content: [{ type: 'text', text: value }, { type: 'text', text: value }],
+      structuredContent: { 'a/b~c': { first: value, second: value } },
+    }, schema);
+
+    expect(fields.map(({ path, text }) => [path, text])).toEqual([
+      ['/content/0/text', value], ['/content/1/text', value],
+      ['/structuredContent/a~1b~0c/first', value], ['/structuredContent/a~1b~0c/second', value],
+    ]);
+    expect(new Set(fields.map(field => field.path)).size).toBe(fields.length);
+    expect(value.length).toBeGreaterThan(Array.from(value).length);
+  });
+
+  it('uses the existing window budget while keeping adjacent context outside writable source spans', () => {
+    const target = 'start 🐘 ภาษาไทย TOKEN-SYNTHETIC end '.repeat(5);
+    const adjacent = 'adjacent context TOKEN-OUTSIDE';
+    const schema = compileSchema(object({ target: string, adjacent: string }), () => {});
+    const fields = collectToolResultFields({
+      content: [{ type: 'text', text: 'content field' }],
+      structuredContent: { target, adjacent },
+    }, schema);
+    const writable = fields.find(field => field.path === '/structuredContent/target')!;
+    const context = fields.find(field => field.path === '/structuredContent/adjacent')!;
+    const windows = planWindows({
+      path: writable.path, text: writable.text, tokenizer, maxTokens: 180,
+      outputReserve: 8, safetyReserve: 4, chunkTokens: 24, overlapTokens: 3,
+      renderPrompt: chunk => `Context (read only): ${context.text}\nTarget ${chunk.path}: ${chunk.text}`,
+    });
+
+    expect(windows.length).toBeGreaterThan(1);
+    expect(windows[0].start).toBe(0);
+    expect(windows.at(-1)?.end).toBe(target.length);
+    for (const window of windows) {
+      expect(window.path).toBe(writable.path);
+      expect(target.slice(window.start, window.end)).toBe(window.text);
+      expect(window.text).not.toContain('TOKEN-OUTSIDE');
+      expect(window.prompt).toContain('Context (read only):');
+    }
+  });
+
+  it('rejects output representations and fields outside the supported result contract', () => {
+    expect(() => collectToolResultFields({ content: [{ type: 'image', data: 'ignored' }] })).toThrow();
+    expect(() => collectToolResultFields({ content: [{ type: 'text', text: 'ok', extra: 'no' }] })).toThrow();
+    expect(() => collectToolResultFields({ content: [], metadata: 'unsupported' })).toThrow();
+  });
+
+  it('maps decoded leaves once and reconstructs only their original locations', () => {
+    const schema = compileSchema(object({ 'a/b~c': string }), () => {});
+    const calls: string[] = [];
+    const result = mapToolResultFields({
+      content: [{ type: 'text', text: 'repeat' }],
+      structuredContent: { 'a/b~c': 'repeat' },
+    }, schema, (text, path) => {
+      calls.push(path);
+      return `${text}!`;
+    });
+    expect(calls).toEqual(['/content/0/text', '/structuredContent/a~1b~0c']);
+    expect(result).toEqual({ content: [{ type: 'text', text: 'repeat!' }], structuredContent: { 'a/b~c': 'repeat!' } });
+  });
+});
