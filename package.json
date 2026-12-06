@@ -26,6 +26,7 @@
     "manual:ollama-orchestration": "node tests/manual/ollama-orchestration.mjs",
     "manual:ollama-readiness": "node tests/manual/ollama-readiness.mjs",
     "manual:ollama-wrapper": "node tests/manual/ollama-wrapper.mjs",
+    "pilot:ollama": "node scripts/ollama-pilot.mjs",
     "manual:config-preview": "node tests/manual/config-preview.mjs",
     "manual:restore-preview": "node tests/manual/restore-plan.mjs",
     "manual:recovery-decision": "node tests/manual/recovery-decision.mjs",
