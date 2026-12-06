@@ -13,6 +13,87 @@ The repository includes a Linux x64 package smoke check for the built CLI. It pa
 
 Coverage is limited to wrapped STDIO traffic. Remote MCP, native file reads, terminal output, and prompts are outside that coverage.
 
+## Planned architecture
+
+The diagrams describe the design in the [action plan](MCP_SHIELD_ACTION_PLAN.md), not a description of fully implemented behavior. The first target is Linux x64 with CPU inference. Other platforms require their own isolation and release checks.
+
+### Where MCP Shield sits
+
+```mermaid
+flowchart LR
+    User[User] --> Client[Claude Code, Codex, or Cursor]
+    Client <-->|Existing provider connection| Provider[Client's AI provider]
+    Client <-->|MCP over STDIO| Wrapper[MCP Shield wrapper]
+    Wrapper <-->|MCP over STDIO| Server[Local MCP server]
+    Server <--> Data[Server's data sources]
+    Wrapper <-->|Private local IPC| Worker[Local inference worker]
+    Worker --> Model[GGUF model on disk]
+    CLI[MCP Shield CLI] -->|Configure and restore| Config[Client configuration]
+    Config -.->|Starts wrapper for selected server| Wrapper
+    CLI --> State[Per-user settings, model records, backups, and audit events]
+    Wrapper --> State
+```
+
+The client starts the wrapper in place of a selected local STDIO server. The wrapper starts that server and forwards MCP messages between the two. The client keeps its existing AI provider connection. The local model is a separate detector for server output, not a replacement for the client's AI provider.
+
+Only traffic through a wrapped server passes through MCP Shield. Other local servers, remote MCP servers, native file reads, terminal output, and user prompts remain outside its coverage. The server and its data sources are also outside the inference worker's sandbox.
+
+### How a protected response is processed
+
+```mermaid
+flowchart TD
+    A[Upstream server message] --> B[Bound and parse MCP frame]
+    B --> C{Privacy mode snapshot}
+    C -->|Original| O[Forward unfiltered within transport limits]
+    C -->|Secrets Only| D[Check supported message and decoded fields]
+    D --> E[Scan complete fields with rules and entropy checks]
+    E --> F[Split supported content into token-budgeted chunks]
+    F --> G[Queue chunks for local inference]
+    G --> H[Validate model findings against original fields]
+    H --> I[Redact tokens or block unsafe findings]
+    I --> J[Validate output and run final secret scan]
+    J --> K[Release one complete sanitized message]
+    D -. Unsupported content or error .-> X[Block with safe error]
+    G -. Timeout, queue overflow, or worker failure .-> X
+    H -. Invalid or ambiguous findings .-> X
+    I -. Password or private key .-> X
+    J -. Validation failure .-> X
+```
+
+Secrets Only checks supported upstream-to-client messages, including tool results and other supported protocol messages. The wrapper scans decoded fields such as `content` and `structuredContent` before chunking. Each chunk keeps a source path and offsets so findings can be checked against the original text. API keys, tokens, and JWTs are redacted when safe. Passwords, private keys, unsupported content, and findings that cannot be safely handled block the message.
+
+The wrapper buffers the complete message until all checks pass. A failure must not release partial content or switch to Original. Original requires explicit confirmation and skips scanning and inference. See [proxy and deterministic protection](MCP_SHIELD_ACTION_PLAN.md#2-build-the-proxy-and-deterministic-protection) and [large response processing](MCP_SHIELD_ACTION_PLAN.md#3-process-large-responses-within-fixed-limits).
+
+### Local LLM sandbox
+
+```mermaid
+flowchart LR
+    subgraph Host[User's machine]
+        W1[Wrapper for server A]
+        W2[Wrapper for server B]
+        Launcher[Sandbox launcher]
+        File[Verified GGUF model]
+        subgraph Sandbox[OS-confined worker process]
+            IPC[Authenticated, bounded local IPC]
+            Runtime[node-llama-cpp runtime]
+            LLM[One loaded local model]
+            IPC --> Runtime --> LLM
+        end
+        W1 <-->|Chunks and structured findings| IPC
+        W2 <-->|Chunks and structured findings| IPC
+        Launcher -->|Confine before model load| Sandbox
+        File -->|Controlled model access| Runtime
+    end
+    Download[Separate model downloader] -->|Explicitly approved provisioning| File
+    Internet[Network] -.-|Worker network access denied| Sandbox
+```
+
+The planned sandbox confines the inference worker at the operating-system level before it parses or loads a GGUF file. The worker receives response chunks over authenticated private local IPC and returns structured findings. The wrapper validates those findings before using them. Multiple wrappers share one worker per user, with one active inference and up to eight waiting responses. Each chunk gets a fresh inference context.
+
+The isolation target includes denied network access, restricted filesystem access and process creation, bounded memory and scratch space, an allowlisted environment, and explicitly inherited file descriptors. Linux namespaces and seccomp are starting points; the exact controls must be proven on a supported host. The worker must not execute model-generated tools. Model downloads use a separate, endpoint-restricted provisioner and require user approval; offline inference itself does not need network access.
+
+Before Secrets Only can use a model, the exact artifact must pass runtime and sandbox validation and a separate synthetic detection benchmark. If the sandbox is unavailable, the model changes, or the worker fails, protected traffic is blocked until the applicable checks pass again. These are planned guarantees, not current verified properties. See [worker isolation](MCP_SHIELD_ACTION_PLAN.md#1-establish-the-package-and-prove-the-worker-can-be-isolated), [model operations](MCP_SHIELD_ACTION_PLAN.md#4-add-the-gguf-worker-and-model-operations), and [security verification](MCP_SHIELD_ACTION_PLAN.md#7-verify-the-release-and-package-it).
+
 ## Use MCP Shield
 
 These instructions describe the planned v0.1.0 alpha. Run the commands after the project publishes that version to npm.
