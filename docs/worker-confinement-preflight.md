@@ -46,6 +46,63 @@ still exited 1 / `BLOCKED`. If `setpriv` is absent or the retry still reports
 the precondition unavailable, record the fixed output and stop. Do not install
 it, use `sudo`, or change another host policy.
 
+## PowerShell on Linux
+
+Run the same preflight command from the repository directory:
+
+```powershell
+setpriv --no-new-privs -- npm run check:worker-confinement
+$preflightExit = $LASTEXITCODE
+Write-Output "Preflight exit code: $preflightExit"
+```
+
+For the optional systemd resource experiment, save and restore the previous
+environment variable so the setting does not persist in your shell:
+
+```powershell
+$previousProbe = $env:MCP_SHIELD_TEST_SYSTEMD
+try {
+    $env:MCP_SHIELD_TEST_SYSTEMD = '1'
+    node --test tests/e2e/systemd-resource-probe.e2e.mjs
+    $probeExit = $LASTEXITCODE
+} finally {
+    if ($null -eq $previousProbe) {
+        Remove-Item Env:MCP_SHIELD_TEST_SYSTEMD -ErrorAction SilentlyContinue
+    } else {
+        $env:MCP_SHIELD_TEST_SYSTEMD = $previousProbe
+    }
+}
+Write-Output "Probe exit code: $probeExit"
+```
+
+## PowerShell on Windows with WSL2
+
+Run these commands in PowerShell from a checkout on a Windows drive accessible
+to your WSL2 distribution. The distribution must have Node 24, npm, Bubblewrap,
+and setpriv installed. WSL runs a Linux login shell to load the distribution's
+Node environment; the command remains usable directly from Windows PowerShell.
+Choose a distribution explicitly with `wsl -d <distribution> --exec ...` if
+the default is not the one you intend to test.
+
+```powershell
+wsl --exec bash -lc 'setpriv --no-new-privs -- npm run check:worker-confinement'
+$preflightExit = $LASTEXITCODE
+Write-Output "Preflight exit code: $preflightExit"
+```
+
+The optional Linux systemd experiment can also be invoked from the same
+PowerShell directory, provided the distribution has an active user systemd
+manager and Python 3:
+
+```powershell
+wsl --exec bash -lc 'MCP_SHIELD_TEST_SYSTEMD=1 node --test tests/e2e/systemd-resource-probe.e2e.mjs'
+$probeExit = $LASTEXITCODE
+Write-Output "Probe exit code: $probeExit"
+```
+
+These commands test Linux inside WSL2, not Windows-native worker isolation.
+macOS isolation remains a separate S01 verification task.
+
 ## What this preflight does
 
 The bounded check starts only the fixed repository-owned
@@ -167,3 +224,16 @@ the script, and repository paths. Re-run only the documented command on a
 permitted unprivileged Linux x64 host; record that host's actual output with the
 sanitized template. The result is expected to exit 1 / `BLOCKED`; do not treat
 that as a documentation failure or a successful launcher proof.
+
+## Optional Linux resource-control experiment
+
+On a disposable Linux host with a working systemd user manager and Python 3,
+run `MCP_SHIELD_TEST_SYSTEMD=1 node --test tests/e2e/systemd-resource-probe.e2e.mjs`.
+This creates a temporary user scope with 64 MiB RAM, zero swap, and 32 tasks.
+A synthetic child intentionally exceeds the memory limit; the test verifies
+that the kernel kills it, the limit is inherited, invalid configuration does
+not start the child, and the scope is removed. It does not run a model or a
+worker. It reads the task limit but does not prove task-limit enforcement.
+Only run this opt-in experiment where such a controlled OOM is
+acceptable. macOS and hosts without systemd skip this opt-in test by default.
+A passing result is not evidence of worker isolation or a release gate.
