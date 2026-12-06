@@ -71,3 +71,13 @@ it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelate
   expect(scanKnown(`aws_secret_access_key${' '.repeat(33)}=${'a'.repeat(40)}`)).toEqual([]);
   expect(scanKnown(`aws_secret_access_key=\n${'a'.repeat(40)}`)).toEqual([]);
 });
+
+it('terminates complete LF and CRLF assignments without crossing lines', () => {
+  const first = 'a'.repeat(40);
+  const second = 'b'.repeat(40);
+  expect(scanKnown(`aws_secret_access_key=${first}\naws_session_token=${second}`)).toHaveLength(2);
+  expect(scanKnown(`aws_secret_access_key=${first}\r\naws_session_token=${second}`)).toHaveLength(2);
+  const malformed = scanKnown(`aws_secret_access_key=\n${first}\r\naws_session_token=${second}`);
+  expect(malformed).toHaveLength(1);
+  expect(malformed[0]?.text).toBe(second);
+});

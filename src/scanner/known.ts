@@ -11,7 +11,7 @@ const patterns = [
 type Finding = { type: 'token' | 'api-key' | 'jwt'; start: number; end: number; text: string };
 const assignment = String.raw`[ \t]{0,32}(?:["'][ \t]{0,32})?(?:=|:|=>)[ \t]{0,32}(?:["'][ \t]{0,32})?`;
 const keyBoundary = String.raw`(?<![A-Za-z0-9_-])`;
-const valueBoundary = String.raw`(?=["' \t;,}]|$)`;
+const valueBoundary = String.raw`(?=["' \t\r\n;,}]|$)`;
 const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:aws[_-]?(?:secret[_-]?access[_-]?key|session[_-]?token)|secret[_-]?access[_-]?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:client[_-]?secret|service[_-]?principal[_-]?secret)${assignment}([A-Za-z0-9~._-]{16,})${valueBoundary}`, 'gi') },
