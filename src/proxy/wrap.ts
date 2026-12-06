@@ -1,32 +1,30 @@
 import { spawn } from 'node:child_process';
-import type { Readable } from 'node:stream';
 import type { OutputSchema } from '../policy/output-schema.js';
 import { inspect } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
+import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
 
-/** Read bounded newline-delimited frames without ever accumulating an oversized frame. */
-async function* frames(stream: Readable, limit: number): AsyncGenerator<Buffer> {
-  let parts: Buffer[] = [];
-  let length = 0;
-  for await (const value of stream) {
-    const chunk: Buffer = Buffer.isBuffer(value) ? value : Buffer.from(value as Uint8Array);
-    let start = 0;
-    for (;;) {
-      const newline = chunk.indexOf(10, start);
-      const end = newline === -1 ? chunk.length : newline;
-      const part = chunk.subarray(start, end);
-      length += part.length;
-      if (length > limit) throw new Error('Frame exceeds limit');
-      parts.push(part);
-      if (newline === -1) break;
-      yield Buffer.concat(parts, length);
-      parts = [];
-      length = 0;
-      start = newline + 1;
-    }
-  }
-  if (length !== 0) throw new Error('Incomplete frame');
+async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
+  return waitForBackpressure(
+    () => process.stdout.writableNeedDrain,
+    timeoutMs => new Promise<boolean>(resolve => {
+      const timer: NodeJS.Timeout = setTimeout(() => finish(false), timeoutMs);
+      const finish = (drained: boolean): void => {
+        clearTimeout(timer);
+        process.stdout.removeListener('drain', onDrain);
+        process.stdout.removeListener('error', onUnavailable);
+        process.stdout.removeListener('close', onUnavailable);
+        resolve(drained);
+      };
+      const onDrain = (): void => finish(true);
+      const onUnavailable = (): void => finish(false);
+      process.stdout.once('drain', onDrain);
+      process.stdout.once('error', onUnavailable);
+      process.stdout.once('close', onUnavailable);
+    }),
+    deadlineAt,
+  );
 }
 
 export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
@@ -54,8 +52,8 @@ export async function wrap(command: string, args: string[], state = new StateSto
     child.once('exit', () => { resolve(); });
   });
   const input = (async () => {
-    for await (const frame of frames(process.stdin, initial.limits.maxFrameBytes)) {
-      const request: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame));
+    for await (const frame of acceptedFrames(process.stdin, initial.limits.maxFrameBytes)) {
+      const request: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof request !== 'object' || request === null || Array.isArray(request)) throw new Error('Invalid client message');
       if ('id' in request) {
         const id = request.id;
@@ -73,7 +71,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         const eligible = generation === 0 || (catalogMode === settings.mode && catalog?.has(name) === true);
         pending.set(key, { id, method: request.method, name, generation, eligible, settings });
       }
-      if (!child.stdin.write(Buffer.concat([frame, Buffer.from('\n')]))) {
+      if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
           child.stdin.once('drain', resolve);
           child.stdin.once('error', reject);
@@ -85,8 +83,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
   // A closed pipe can race with client shutdown; consume the error safely.
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
-    for await (const frame of frames(child.stdout, initial.limits.maxFrameBytes)) {
-      const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame));
+    // Leave incomplete uncorrelated-frame timers out of the live shared transport:
+    // this reader cannot know which pending request owns a partial frame yet.
+    for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes)) {
+      const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
       const upstreamId = value.id;
       if (typeof upstreamId !== 'string' && typeof upstreamId !== 'number') throw new Error('Invalid request ID');
@@ -94,25 +94,45 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
       pending.delete(key);
-      const release = (current: Settings): void => {
+      const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
+        let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         try {
+          if (!outputReady) throw new Error('Output deadline expired');
           if (failure || current.mode !== entry.settings.mode ||
-              frame.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
+              frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
           outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
+          if (entry.settings.mode === 'secrets-only' &&
+              frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
+            throw new Error('Response deadline expired');
+          }
           if (entry.method === 'tools/list') {
-            catalog = discovered;
-            catalogMode = current.mode;
+            nextCatalog = discovered;
           }
         } catch {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
-        process.stdout.write(JSON.stringify(outgoing) + '\n');
+        let encoded = JSON.stringify(outgoing) + '\n';
+        if (entry.settings.mode === 'secrets-only' &&
+            frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
+          outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+          nextCatalog = undefined;
+          encoded = JSON.stringify(outgoing) + '\n';
+        }
+        if (nextCatalog) {
+          catalog = nextCatalog;
+          catalogMode = current.mode;
+        }
+        process.stdout.write(encoded);
       };
       if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
-      else release(await state.readSettings());
+      else {
+        const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
+        const outputReady = await waitForStdoutCapacity(deadlineAt);
+        release(await state.readSettings(), outputReady);
+      }
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');
