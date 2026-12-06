@@ -137,12 +137,6 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
     }
   } finally {
     child.kill('SIGKILL');
-    if (serverPid) {
-      const currentStartTime = linuxProcessStartTime(serverPid);
-      if (!fixtureStartTime || fixtureStartTime === 'unavailable' || !currentStartTime || currentStartTime === fixtureStartTime) {
-        try { process.kill(serverPid, 'SIGKILL'); } catch { /* Already exited. */ }
-      }
-    }
   }
 });
 

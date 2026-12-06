@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 process.on('SIGTERM', () => {});
+setTimeout(() => process.exit(0), 6_000);
 let startTime = 'unavailable';
 try {
   const stat = readFileSync('/proc/self/stat', 'utf8');
@@ -7,5 +8,8 @@ try {
   const candidate = fields[19];
   if (/^\d+$/.test(candidate ?? '')) startTime = candidate;
 } catch { /* /proc identity is optional on non-Linux runners. */ }
-writeFileSync(process.argv[2], `${process.pid}\n${startTime}`);
+const marker = process.argv[2];
+const temporaryMarker = `${marker}.${process.pid}.tmp`;
+writeFileSync(temporaryMarker, `${process.pid}\n${startTime}`, { flag: 'wx', mode: 0o600 });
+renameSync(temporaryMarker, marker);
 setInterval(() => {}, 1000);
