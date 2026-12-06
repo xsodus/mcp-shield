@@ -23,6 +23,7 @@
     "manual:status": "node tests/manual/status.mjs",
     "manual:ollama-adapter": "node tests/manual/ollama-adapter.mjs",
     "manual:source-bound": "node tests/manual/source-bound.mjs",
+    "manual:ollama-orchestration": "node tests/manual/ollama-orchestration.mjs",
     "manual:config-preview": "node tests/manual/config-preview.mjs",
     "manual:restore-preview": "node tests/manual/restore-plan.mjs",
     "manual:recovery-decision": "node tests/manual/recovery-decision.mjs",
