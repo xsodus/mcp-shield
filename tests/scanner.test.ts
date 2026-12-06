@@ -16,28 +16,37 @@ it('blocks private key material and explicit password assignments and preserves 
   expect(scanKnown('Mali Example: review the password policy.')).toEqual([]);
 });
 
-it('finds synthetic provider credentials with required context and ignores identifiers and look-alikes', () => {
-  const npm = 'npm_SYNTHETICTOKEN1234567890';
-  const anthropic = 'sk-ant-api03-SYNTHETIC_ANTHROPIC_KEY_123456';
-  const openai = 'sk-proj-SYNTHETIC_OPENAI_KEY_123456';
-  const awsSecret = 'a'.repeat(40);
-  const awsSession = 'b'.repeat(40);
-  const azureSecret = 'c'.repeat(40);
-  const sas = 'd'.repeat(24);
-  const text = [
-    `npm=${npm}`,
-    `anthropic=${anthropic}`,
-    `openai=${openai}`,
-    `aws_secret_access_key=${awsSecret}`,
-    `aws_session_token=${awsSession}`,
-    `clientSecret=${azureSecret}`,
-    `?sig=${sas}`,
-  ].join('\n');
-  const findings = scanKnown(text);
-  for (const value of [npm, anthropic, openai, awsSecret, awsSession, azureSecret, sas]) {
-    expect(findings.some(finding => finding.text === value && text.slice(finding.start, finding.end) === value)).toBe(true);
-  }
+it.each([
+  ['npm', 'npm_SYNTHETICTOKEN1234567890', 'NPM_TOKEN='],
+  ['anthropic', 'sk-ant-api03-SYNTHETIC_ANTHROPIC_KEY_123456', 'anthropic='],
+  ['openai', 'sk-proj-SYNTHETIC_OPENAI_KEY_123456', 'OPENAI_API_KEY='],
+  ['aws secret', 'a'.repeat(40), 'aws_secret_access_key: '],
+  ['aws session', 'b'.repeat(40), 'AWS_SESSION_TOKEN = "'],
+  ['azure client secret', 'c'.repeat(40), 'client-secret => '],
+  ['azure storage key', 'e'.repeat(40), 'storage_account_key='],
+  ['azure SAS signature', 'd'.repeat(24), 'sas_signature='],
+] as const)('finds a synthetic %s as one whole span', (_name, value, prefix) => {
+  const text = `🐘 ${prefix}${value}"; trailing text`;
+  const finding = scanKnown(text).find(candidate => candidate.text === value);
+  expect(finding).toBeDefined();
+  expect(finding?.start).toBe(text.indexOf(value));
+  expect(finding?.end).toBe(text.indexOf(value) + value.length);
+  expect(finding?.text).toBe(value);
+});
+
+it('recognizes SAS signatures only in explicit storage URLs and ignores nearby noise', () => {
+  const value = 'd'.repeat(24);
+  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?sv=1&sig=${value}`;
+  const findings = scanKnown(text).filter(finding => finding.text === value);
+  expect(findings).toHaveLength(1);
+  expect(findings[0].start).toBe(text.lastIndexOf(value));
+});
+
+it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelated nearby assignments', () => {
   expect(scanKnown('AKIAIOSFODNN7EXAMPLE')).toEqual([]);
   expect(scanKnown('sha256=' + 'a'.repeat(64))).toEqual([]);
   expect(scanKnown('azure tenant name with ' + 'c'.repeat(40))).toEqual([]);
+  expect(scanKnown('prefixnpm_SYNTHETICTOKEN1234567890_suffix')).toEqual([]);
+  expect(scanKnown('aws_access_key_id=AKIAIOSFODNN7EXAMPLE')).toEqual([]);
+  expect(scanKnown('provider=azure; value=' + 'c'.repeat(40))).toEqual([]);
 });
