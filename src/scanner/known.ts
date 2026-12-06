@@ -9,9 +9,9 @@ const patterns = [
 ] as const;
 
 type Finding = { type: 'token' | 'api-key' | 'jwt'; start: number; end: number; text: string };
-const assignment = String.raw`\s*["']?\s*(?:=|:|=>)\s*["']?`;
+const assignment = String.raw`[ \t]{0,32}(?:["'][ \t]{0,32})?(?:=|:|=>)[ \t]{0,32}(?:["'][ \t]{0,32})?`;
 const keyBoundary = String.raw`(?<![A-Za-z0-9_-])`;
-const valueBoundary = String.raw`(?=["'\s;,}]|$)`;
+const valueBoundary = String.raw`(?=["' \t;,}]|$)`;
 const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:aws[_-]?(?:secret[_-]?access[_-]?key|session[_-]?token)|secret[_-]?access[_-]?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:client[_-]?secret|service[_-]?principal[_-]?secret)${assignment}([A-Za-z0-9~._-]{16,})${valueBoundary}`, 'gi') },
@@ -33,10 +33,9 @@ function contextualMatches(text: string): Finding[] {
     let parsed: URL;
     try { parsed = new URL(match[0]); } catch { continue; }
     if (!/^[a-z0-9-]+\.(?:blob|file|queue|table)\.core\.windows\.net$/i.test(parsed.hostname)) continue;
+    const fragmentStart = match[0].indexOf('#');
     const queryStart = match[0].indexOf('?');
-    if (queryStart < 0) continue;
-    const fragmentStart = match[0].indexOf('#', queryStart);
-    if (parsed.search === '' || (fragmentStart >= 0 && fragmentStart < queryStart)) continue;
+    if (queryStart < 0 || (fragmentStart >= 0 && fragmentStart < queryStart) || parsed.search === '') continue;
     const rawQuery = match[0].slice(queryStart + 1, fragmentStart < 0 ? undefined : fragmentStart);
     const parameterPattern = /(?:^|&(?:amp;)?)([^&]*)/gi;
     let hasVersion = false;

@@ -68,4 +68,6 @@ it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelate
   expect(scanKnown(extended).map(finding => finding.text)).toEqual(['a'.repeat(40) + 'EXTRA']);
   expect(scanKnown('aws_access_key_id=AKIAIOSFODNN7EXAMPLE')).toEqual([]);
   expect(scanKnown('provider=azure; value=' + 'c'.repeat(40))).toEqual([]);
+  expect(scanKnown(`aws_secret_access_key${' '.repeat(33)}=${'a'.repeat(40)}`)).toEqual([]);
+  expect(scanKnown(`aws_secret_access_key=\n${'a'.repeat(40)}`)).toEqual([]);
 });
