@@ -1,6 +1,6 @@
 # MCP Shield v0.1.0 alpha action plan
 
-Terra owns execution. The repository starts with a single `README.md`.
+Terra owns execution. The v0.9 specification and roadmap below are historical context; the current operative plan is the MVP work order.
 
 The source is the 24-page MCP Shield CLI-First Product Specification v0.9. Section references below use the numbers printed in the PDF.
 
@@ -67,7 +67,7 @@ Start F04, F05, and F06 as soon as F01 is complete. Expand the automated suites 
 
   Evidence: Ubuntu WSL passed all six CI commands. In temporary PR #2, a deliberate unused import failed [CI](https://github.com/xsodus/mcp-shield/actions/runs/47585858454) and GitHub reported `BLOCKED`; after removing it, [CI passed](https://github.com/xsodus/mcp-shield/actions/runs/47585921100) and GitHub reported `CLEAN`. Branch protection requires the `checks` status on `main`. The temporary PR was closed.
 
-## 2. Build the proxy and deterministic protection
+### 2. Build the proxy and deterministic protection
 
 Spec §§01, 11, 16, 20, 23. Depends on F01–F02. Use a fixture detector until the live worker passes F03 and W02.
 
@@ -81,7 +81,7 @@ Spec §§01, 11, 16, 20, 23. Depends on F01–F02. Use a fixture detector until 
 - [ ] **P04. Scan decoded data before chunking.** Scan complete decoded fields and relevant structure for known API keys, JWTs, tokens, private keys, and password clues. Use bounded rules and entropy checks. Emit typed findings against canonical field paths. Include both `content` and `structuredContent`, nested values, and supported metadata. If a finding lies in a key or a protocol field that cannot be changed safely, block. Done when synthetic positives across representations are detected and names, contact details, national IDs, financial PII, and non-secret business text stay intact.
 - [ ] **P05. Sanitize deterministically and release once.** Redact API keys, tokens, and JWTs with `[REDACTED]`. Block confirmed passwords, private keys, and findings without a safe category or replacement. Apply validated offsets to a copy of the decoded structure. Validate the outbound MCP envelope, applicable tool output schema, and all content representations. Run a final full deterministic secret scan. Buffer the entire output until every check passes. Done when the client sees exactly one complete sanitized response or one generic error, with zero content bytes released early.
 
-## 3. Process large responses within fixed limits
+### 3. Process large responses within fixed limits
 
 Spec §§20–23. Depends on P01–P05. Exercise this phase with the fixture detector and verify it again with the real worker.
 
@@ -95,7 +95,7 @@ Spec §§20–23. Depends on P01–P05. Exercise this phase with the fixture det
   STDIO cancellation integration (Linux x64 Cloud, Node 24.22.3): the wrapper now forwards only a matching client cancellation and retains the request correlation entry through asynchronous release waits until the final synchronous write decision. Deterministic barriers verify cancellation both before a malformed response arrives and while malformed response release is waiting; both paths terminate without releasing output or retiring the ID. Malformed response-shaped frames for normal pending requests receive a generic error while a second pending response still completes. Method-bearing frames remain protocol failures. No inference runner or worker abort acknowledgment is integrated; upstream computation may continue until its response. Full lint, typecheck, unit, build, E2E, and manual built-CLI checks passed. This is partial transport evidence only; C04 remains open.
   Multi-client fixture slice (Linux x64 Cloud, Node 24.22.3): `tests/manual/admission-fixture.mjs` owns one `InferenceAdmission` and one private authenticated IPC endpoint, then starts three fixed repository-owned `tests/fixtures/admission-client.mjs` processes. It sends the endpoint token and socket path through each child's private stdin pipe, drives submissions behind queue-state barriers, and wraps one benign synthetic handler. `npm run build && node tests/manual/admission-fixture.mjs` passed: one physical active handler, eight waiting submissions across the three clients, generic bounded rejection of the next submission, active slot retained after SIGKILL of its caller, FIFO starts in the barrier-recorded order after releasing the first handler, and all slots released when work settled. `tests/e2e/admission.e2e.mjs` runs this fixture after build; child startup/close waits and cleanup are bounded, with exit confirmation. This proves a single supervisor process can coordinate independent fixture clients over its endpoint; it does not prove coordination across supervisor processes, ingress deadline capture, per-chunk handling, cancellation propagation, production integration, OS isolation, or real worker/model behavior. C04 remains unchecked.
 
-## 4. Add the GGUF worker and model operations
+### 4. Add the GGUF worker and model operations
 
 Spec §§02–05, 07–10, 15–18. Depends on F03 for native work. Use the contracts from C01–C04.
 
@@ -105,7 +105,7 @@ Spec §§02–05, 07–10, 15–18. Depends on F03 for native work. Use the cont
 - [ ] **W04. Import user-provided GGUF.** Support absolute, relative, and tilde paths to a canonical single file. Require consent and explain that a local hash records identity while provenance remains unverified. Support reference by default and `--copy` after a disk-space check. In reference mode, use a protected verified snapshot or stable verified handle for each load and invalidate on change. Parse model metadata inside confinement. Register passing imports for synthetic testing pending the quality gate. Done when reference and copy work and changed, replaced, corrupt, and unsupported files cannot enter live protected inference.
 - [ ] **W05. Implement the model command lifecycle.** Expose `models list`, `install ID`, `import PATH [--name ID] [--copy]`, `validate [ID]`, `benchmark ID`, `use ID`, and `remove ID`. Before a switch, validate and benchmark the candidate, stop admission, and drain pending work. Use an atomic active-model update and dispose the old context. If a switch fails, keep or restore only a still-valid previous model. Block protected requests when none qualifies. Serialize switch and removal operations, refuse removal of the active model, and preserve user-owned reference files. Done when failed operations, repeated commands, and interrupted switches leave a consistent registry and active model.
 
-## 5. Integrate the clients and finish CLI workflows
+### 5. Integrate the clients and finish CLI workflows
 
 Spec §§02, 05–08, 11, 14. Start adapter fixture work after P01. Complete protected setup with W02–W05 and Q02.
 
@@ -121,7 +121,7 @@ Spec §§02, 05–08, 11, 14. Start adapter fixture work after P01. Complete pro
   Progress: `mcp-shield status [--json]` reads only persisted settings and the model registry and renders one allowlisted projection in both formats. It reports persisted policy separately from runtime activation; client coverage and connections stay `not-observed`; model validation/readiness and production isolation stay `unverified`. A registry match is called `registered`, never validated. Model selection distinguishes a valid null active model (`not-configured`), a missing settings file (`unknown`), an unresolved active registry entry (`unknown`), unavailable state (`unavailable`), and invalid state (`invalid`). The shared private bounded UTF-8 loader used by status and JSON preview opens one descriptor with no-follow/nonblocking flags, accepts only regular files, caps reads at cap+1, and closes in `finally`; status prints only fixed classifications. README documents current behavior and says logs and policy status are not implemented. The built CLI manual fixture covers valid, missing, corrupt, unselected, unresolved, and symlinked synthetic state, checks human/JSON agreement, and checks canaries; `tests/bounded-file.test.ts` covers bounded reads, missing, directory, oversized, malformed UTF-8, and symlink contracts. Exact-head evidence and full checks are recorded in PR #31. I04 remains open for configured client coverage, observed connections, diagnostics, logs, audit, and recovery guidance.
 - [ ] **I05. Run clean-install client acceptance on all three clients.** Use disposable profiles and a synthetic local MCP server. Demonstrate install, init, restart, observed connection, sanitized and blocked responses, explicit Original behavior, a large response, diagnostics, and restore on each named client. Include an unsupported remote entry in the coverage test. Record tested client versions, OS, output, and config diffs with credentials masked. Keep this gate open if any named client lacks a passing run. Passing fixture adapters alone do not close it.
 
-## 6. Qualify exact models and choose a default
+### 6. Qualify exact models and choose a default
 
 Spec §§03–04, 10, 12, 14, 17–19, 23. Build Q01 before acquisition trials. Run Q02 after the sandbox and native runtime are available.
 
@@ -130,7 +130,7 @@ Spec §§03–04, 10, 12, 14, 17–19, 23. Build Q01 before acquisition trials. 
   Partial schema-check slice (Linux x64 Cloud, Node 24): `benchmarks/synthetic-v1/evidence-contract.mjs` validates a bounded subset of pinned host/artifact metadata, separate deterministic-only, combined-output, and contextual-only count fields, and resource summary types/consistency. A passing result is explicitly `PARTIAL_SCHEMA_VALID` and always enumerates missing Q02 gate evidence; it never says complete or qualified. A no-measurement synthetic placeholder returns `NOT_QUALIFIED`. Exact-head manual evidence is recorded in PR #32. This does not verify actual tokenization/crossings/byte-cap behavior, per-type recall floors, preservation, fault/block outcomes, 50k observed deadline maxima, inference, or confinement, and it does not run Slack acceptance; Q02 remains open.
 - [ ] **Q03. Compare candidates and activate qualified artifacts.** Run the same benchmark on exact Qwen3 4B, Gemma 4 E2B, and Typhoon 2.5 Qwen3 4B candidates, recording incompatible or unavailable candidates as such. Benchmark any additional offered catalog entry, quantization, or BYOM artifact separately. Record artifact hash, runtime, template, config, host, and fixture revision. Choose the eligible candidate with highest minimum recall across language groups, then highest precision, then lowest 12k-token P95. If none qualifies, keep protected activation and public release blocked. Keep unqualified BYOM synthetic-only and disable unqualified catalog entries.
 
-## 7. Verify the release and package it
+### 7. Verify the release and package it
 
 Spec §§14, 16, 18–19, 23. Run against the packaged build and record the evidence by gate.
 

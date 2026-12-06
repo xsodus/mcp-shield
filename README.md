@@ -123,49 +123,27 @@ mcp-shield init --clients codex --policy rules-only --dry-run
 
 ```sh
 mcp-shield status
-mcp-shield policy status
 ```
 
 The current `status` command reads only MCP Shield's persisted settings and model registry. It reports missing or invalid files without showing their contents. Configured policy mode does not mean that protection is active in a running client. Client coverage, observed connections, model validation and readiness, and production isolation are reported as unobserved or unverified because those checks are not implemented.
 
 Continue calling local STDIO MCP tools through your client. Rules-only can redact recognized spans and blocks detected passwords, private keys, or processing failures. Check synthetic fixtures and metadata-only events; no production protection claim is made until the mode is implemented and qualified.
 
-Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs and doctor workflows are not implemented yet; policy status is a planned interface.
+Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs, doctor, and policy status workflows are planned and not available.
 
 ### Change privacy mode
 
 Original remains a legacy unprotected mode outside the MVP. It is never selected automatically and never serves as a fallback.
 
-```sh
-mcp-shield policy use original
-```
+If a future workflow exposes Original, it requires explicit confirmation and a clear warning that unfiltered secrets and personal information may reach the client and its AI provider. It is not an MVP workflow.
 
 Protected modes fail closed when processing cannot be completed. Rules + Ollama never silently downgrades to Rules-only.
-
-```sh
-mcp-shield policy status
-```
 
 ### Deferred GGUF worker work
 
 The former GGUF import, validation, catalog, and worker-confinement workflow is deferred. It is retained in the repository as historical scaffold and evidence, but is not part of the MVP and must not be treated as verified or as a fallback for Rules + Ollama.
 
 Any future GGUF qualification must remain separately gated by confinement, offline inference, and held-out synthetic benchmarks.
-
-This command is retained as a planning placeholder only. It does not qualify an MVP detector, activate protection, or prove isolation.
-
-### Deferred catalog model workflow
-
-The following commands are retained as deferred placeholders only; they are not available MVP workflows.
-
-```sh
-mcp-shield models install MODEL_ID
-mcp-shield models validate MODEL_ID
-mcp-shield models benchmark MODEL_ID
-mcp-shield models use MODEL_ID
-```
-
-Catalog download and activation are deferred and are not available MVP workflows.
 
 ### Troubleshoot
 
@@ -177,7 +155,7 @@ Status is currently the only implemented diagnostic surface; `doctor` and `logs`
 | A server is wrapped but has no observed connection | Restart the client, make a tool call on that server, and check status again. |
 | The client reports a blocked response | Check the reason in the log. For an unsupported or oversized response, request a smaller result or a supported text or structured format from the tool. For a credential block, remove the credential from the upstream data. |
 | Ollama is unavailable or returns invalid findings | Keep the response blocked, verify the loopback-only Ollama endpoint and bounded request settings, and retry explicitly. There is no silent rules-only downgrade. |
-| Status shows `UNFILTERED` | Legacy Original mode is active. It is unprotected and outside the MVP; switch explicitly to a protected mode when implemented. |
+| An unavailable planned workflow is requested | Use the implemented `mcp-shield status` projection; setup, policy, logs, doctor, and model lifecycle workflows remain planned. |
 
 ### Restore client settings and uninstall
 
