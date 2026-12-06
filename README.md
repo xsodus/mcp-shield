@@ -82,6 +82,8 @@ flowchart LR
 
 Ollama is trusted local software, not an OS sandbox. For local-only operation, set `OLLAMA_NO_CLOUD=1` before restarting Ollama and verify its listener is loopback-only. See the [Ollama cloud FAQ](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Rules-only does not require Ollama. No verified no-egress or confinement claim is made.
 
+The standalone Ollama adapter test seam is not wired into policy or the wrapper yet. It targets only the literal `http://127.0.0.1:11434/api/chat` endpoint, sends bounded JSON-schema requests with `stream:false` and no tools, rejects recognized cloud selectors, and fails closed on timeout, oversized, non-JSON, schema-invalid, or out-of-bounds findings. Model discovery and setup are not performed; users remain responsible for disabling Ollama cloud features and verifying the local daemon/model configuration. See the official [chat API](https://docs.ollama.com/api/chat) and [model list API](https://docs.ollama.com/api/tags).
+
 ## Use MCP Shield
 
 These instructions describe the planned v0.1.0 alpha. Run the commands after the project publishes that version to npm.
