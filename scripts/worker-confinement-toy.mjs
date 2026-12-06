@@ -1,6 +1,9 @@
 // Fixed repository-owned probe. It has no network, model, or worker behavior.
 import { constants as fsConstants, closeSync, openSync, readFileSync, readlinkSync, statfsSync, unlinkSync, writeSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { afterReadOnlyRootCheck } from './confinement-probe-guards.mjs';
 
 const namespaceNames = ['user', 'net', 'mnt', 'pid'];
 
@@ -18,21 +21,26 @@ function namespaceCheck() {
 
 function bubblewrapCheck() {
   if (!namespaceCheck()) return false;
-  const rootProbe = `/mcp-shield-preflight-${randomBytes(8).toString('hex')}`;
-  let rootWritable = false;
-  let rootCleanupSucceeded = true;
-  try {
-    const descriptor = openSync(rootProbe, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY, 0o600);
-    rootWritable = true;
-    closeSync(descriptor);
-  } catch (error) {
-    if (error?.code !== 'EROFS') return false;
-  } finally {
-    if (rootWritable) {
-      try { unlinkSync(rootProbe); } catch { rootCleanupSucceeded = false; }
+  const rootMountInfo = readFileSync('/proc/self/mountinfo', 'utf8');
+  const writeProbe = afterReadOnlyRootCheck(rootMountInfo, () => {
+    const rootProbe = `/mcp-shield-preflight-${randomBytes(8).toString('hex')}`;
+    let rootWritable = false;
+    let rootCleanupSucceeded = true;
+    try {
+      const descriptor = openSync(rootProbe, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY, 0o600);
+      rootWritable = true;
+      closeSync(descriptor);
+    } catch (error) {
+      if (error?.code !== 'EROFS') return false;
+    } finally {
+      if (rootWritable) {
+        try { unlinkSync(rootProbe); } catch { rootCleanupSucceeded = false; }
+      }
     }
-  }
-  if (!rootCleanupSucceeded || rootWritable || Number(statfsSync('/tmp').type) !== 0x01021994) return false;
+    if (!rootCleanupSucceeded || rootWritable) return false;
+    return true;
+  });
+  if (!writeProbe.checked || !writeProbe.result || Number(statfsSync('/tmp').type) !== 0x01021994) return false;
   const scratch = `/tmp/mcp-shield-preflight-${randomBytes(8).toString('hex')}`;
   let descriptor;
   let scratchCreated = false;
@@ -59,7 +67,20 @@ function bubblewrapCheck() {
 }
 
 const mode = process.argv[2];
-const passed = mode === 'namespaces' ? namespaceCheck()
-  : mode === 'bubblewrap' ? bubblewrapCheck()
-    : false;
-process.exitCode = passed ? 0 : 1;
+if (mode === 'lifetime-parent') {
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'lifetime-hold'], {
+    env: { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' },
+    stdio: 'ignore',
+    shell: false,
+  });
+  child.on('error', () => process.exit(2));
+  child.once('spawn', () => process.stdout.write('MCP_SHIELD_HELPER_READY\n'));
+  setInterval(() => {}, 1000);
+} else if (mode === 'lifetime-hold') {
+  setInterval(() => {}, 1000);
+} else {
+  const passed = mode === 'namespaces' ? namespaceCheck()
+    : mode === 'bubblewrap' ? bubblewrapCheck()
+      : false;
+  process.exitCode = passed ? 0 : 1;
+}

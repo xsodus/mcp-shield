@@ -2,12 +2,11 @@
 
 // Capability preflight only. It never starts the MCP Shield worker or has an
 // unconfined fallback. Child processes execute only the repository-owned toy.
-import { spawnSync } from 'node:child_process';
 import { accessSync, constants, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { arch, platform } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { runBounded } from './confinement-process.mjs';
 
-const timeout = 3000;
 const env = { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' };
 const toy = fileURLToPath(new URL('./worker-confinement-toy.mjs', import.meta.url));
 const currentIds = process.getuid?.() === undefined || process.geteuid?.() === undefined
@@ -74,45 +73,35 @@ function namespaceEnvironment() {
   }
 }
 
-function run(executable, args, childEnv) {
-  if (executable === undefined || childEnv === undefined) return false;
-  try {
-    const result = spawnSync(executable, args, {
-      env: childEnv,
-      stdio: 'ignore',
-      timeout,
-      maxBuffer: 1024,
-      shell: false,
-    });
-    return result.status === 0 && !result.error;
-  } catch {
-    return false;
-  }
-}
-
 report('host_linux_x64', linuxX64 ? 'AVAILABLE' : 'UNAVAILABLE');
 const safe = safeToProbe();
 report('no_new_privs_unprivileged_context', safe ? 'AVAILABLE' : 'UNAVAILABLE');
 const childEnv = safe ? namespaceEnvironment() : undefined;
 const interpreter = process.execPath;
+const lifetime = safe
+  ? await runBounded(interpreter, [toy, 'lifetime-parent'], childEnv, 150)
+  : { timedOut: false, childrenStopped: false };
+report('probe_lifetime_binding', lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE');
+const canRunNamespaceProbes = safe && childEnv !== undefined
+  && lifetime.timedOut && lifetime.childrenStopped;
 const userNs = findExecutable('unshare');
 report(
   'namespace_behavior_probe',
-  run(userNs, [
+  canRunNamespaceProbes && (await runBounded(userNs, [
     '--user', '--map-root-user', '--net', '--mount', '--pid', '--fork',
     '--mount-proc', '--', interpreter, toy, 'namespaces',
-  ], childEnv) ? 'PASS' : 'UNAVAILABLE',
+  ], childEnv)).ok && lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE',
 );
 
 const bubblewrap = findExecutable('bwrap');
 report(
   'bubblewrap_behavior_probe',
-  run(bubblewrap, [
+  canRunNamespaceProbes && (await runBounded(bubblewrap, [
     '--unshare-user', '--unshare-net', '--unshare-pid', '--unshare-uts',
     '--unshare-ipc', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
-    '--tmpfs', '/tmp', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
+    '--tmpfs', '/tmp', '--die-with-parent', '--cap-drop', 'ALL',
     '--', interpreter, toy, 'bubblewrap',
-  ], childEnv) ? 'PASS' : 'UNAVAILABLE',
+  ], childEnv)).ok && lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE',
 );
 
 let seccompPresent = false;

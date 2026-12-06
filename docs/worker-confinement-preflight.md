@@ -10,10 +10,20 @@ The check is bounded and starts only the fixed repository-owned
 `scripts/worker-confinement-toy.mjs` through the current Node interpreter. It
 does not launch a worker. The toy checks that user, network, mount, and PID
 namespace identities differ from the caller and that the user mapping is the
-expected single-UID mapping. Under Bubblewrap it also attempts a disposable
-root write (which must be denied), verifies `/tmp` is a writable tmpfs, and
-checks the exact probe environment allowlist. The probes have a three-second
-timeout, no shell, discarded child output, and fixed arguments. Probes run only
+expected single-UID mapping. Under Bubblewrap it first parses mountinfo and
+requires the effective `/` mount to list `ro` before attempting a disposable
+root write; if that prerequisite is missing or malformed, it skips the write.
+It also verifies `/tmp` is a writable tmpfs and checks the exact probe
+environment allowlist. Probe processes start in an isolated process group with
+a three-second hard `SIGKILL` deadline. On timeout the supervisor sends
+`SIGKILL` to the process and its whole group, then confirms no live group member
+remains within 500 ms, scanning at most 512 `/proc` entries; exceeding the cap
+or any inspection error makes the proof unavailable. Bubblewrap also uses
+`--die-with-parent`. A separate
+bounded regression waits for a fixed helper-child readiness marker before
+forcing timeout and checking the helper has stopped. If that lifecycle check
+fails, the namespace probes are skipped. The commands use no shell, discard
+unexpected output, and have fixed arguments. Probes run only
 when the parent already has `no_new_privs`, matching real/effective user and
 group IDs, and zero effective, permitted, and ambient capabilities. Setuid/
 setgid helpers are also refused. The check reads only the kernel seccomp action
