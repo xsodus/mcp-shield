@@ -78,7 +78,9 @@ export class InferenceAdmission {
     const index = this.waiting.indexOf(job);
     if (index !== -1) this.waiting.splice(index, 1);
     this.settleFailure(job);
-    if (this.active !== job) this.cleanup(job);
+    // A running job remains the active slot until its physical work settles, but no
+    // timer or parent-abort listener is needed after the caller has been cancelled.
+    this.cleanup(job);
   }
 
   private start(job: Job): void {
