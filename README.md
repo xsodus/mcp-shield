@@ -2,7 +2,7 @@
 
 MCP Shield is a CLI project for protecting credentials in responses from local MCP STDIO servers. It is designed to wrap servers configured in Claude Code, Codex, and Cursor while keeping the client's existing AI provider connection.
 
-**Project status.** The CLI package and development checks are scaffolded; the two MVP protection modes and client integration are planned, not shipped. The current `status` command reports only persisted settings and model registry classifications. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for the current scope and gates.
+**Project status.** The CLI package, persisted Rules-only mode, and deterministic protection path for the currently supported wrapped local STDIO fields are implemented and covered by synthetic checks. Rules-only is not production-qualified: it can miss secrets, and the broader provider acceptance matrix, held-out quality gates, and Rules + Ollama mode remain planned. The current `status` command reports only persisted settings and model registry classifications. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for the current scope and gates.
 
 The repository includes a Linux x64 package smoke check for the built CLI. It does not establish protection, client integration, Ollama quality, or OS confinement. HTTP MCP is outside the protected boundary; Slack acceptance remains a later read-only test with synthetic data in an App-approved channel.
 
@@ -127,7 +127,7 @@ mcp-shield status
 
 The current `status` command reads only MCP Shield's persisted settings and model registry. It reports missing or invalid files without showing their contents. Configured policy mode does not mean that protection is active in a running client. Client coverage, observed connections, model validation and readiness, and production isolation are reported as unobserved or unverified because those checks are not implemented.
 
-Continue calling local STDIO MCP tools through your client. Rules-only can redact recognized spans and blocks detected passwords, private keys, or processing failures. Check synthetic fixtures and metadata-only events; no production protection claim is made until the mode is implemented and qualified.
+Continue calling local STDIO MCP tools through your client. Rules-only can redact recognized spans and blocks detected passwords, private keys, or processing failures on the supported response shapes. Check synthetic fixtures and metadata-only events; no production-qualification claim is made.
 
 Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs, doctor, and policy status workflows are planned and not available.
 

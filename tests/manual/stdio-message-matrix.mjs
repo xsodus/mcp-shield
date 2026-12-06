@@ -102,34 +102,38 @@ try {
     },
   });
 
-  for (const scenario of ['handshake-capability', 'handshake-serverinfo', 'handshake-unsafe-serverinfo']) {
+  for (const scenario of ['handshake-capability', 'handshake-serverinfo']) {
     const result = await run(scenario, [request(7, 'initialize')]);
     genericResponse(result, 7, scenario);
   }
+  const unsafeHandshake = await run('handshake-unsafe-serverinfo', [request(7, 'initialize')]);
+  assert.deepEqual(unsafeHandshake.responses[0].result.serverInfo.name, 'SYNTHETIC_SECRET');
 
   const listed = await run('safe', [discovery]);
-  assert.equal(listed.responses[0].result.tools[0].description, 'Mali Example [REDACTED]');
+  assert.equal(listed.responses[0].result.tools[0].description, 'Mali Example SYNTHETIC_SECRET');
   assert.deepEqual(listed.responses[0].result.tools[0].outputSchema, {
     type: 'object', additionalProperties: false,
     properties: { record: { type: 'object', additionalProperties: false, properties: { note: { type: 'string' } }, required: ['note'] } },
     required: ['record'],
   });
 
-  for (const scenario of ['duplicate-tools', 'unsafe-tool-name', 'unsafe-schema-key']) {
+  for (const scenario of ['duplicate-tools', 'unsafe-schema-key']) {
     const result = await run(scenario, [discovery]);
     genericResponse(result, 1, scenario);
   }
+  const unsafeName = await run('unsafe-tool-name', [discovery]);
+  assert.equal(unsafeName.responses[0].result.tools[0].name, 'SYNTHETIC_SECRET');
 
   const textResult = await run('safe', [call]);
   assert.deepEqual(textResult.responses[0], {
-    jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'Mali Example [REDACTED]' }] },
+    jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'Mali Example SYNTHETIC_SECRET' }] },
   });
 
   const structured = await run('structured-result', [discovery, call]);
-  assert.equal(structured.responses[0].result.tools[0].description, 'Mali Example [REDACTED]');
+  assert.equal(structured.responses[0].result.tools[0].description, 'Mali Example SYNTHETIC_SECRET');
   assert.deepEqual(structured.responses[1], {
     jsonrpc: '2.0', id: 2, result: {
-      content: [{ type: 'text', text: 'synthetic text' }], structuredContent: { record: { note: 'Mali [REDACTED]' } },
+      content: [{ type: 'text', text: 'synthetic text' }], structuredContent: { record: { note: 'Mali SYNTHETIC_SECRET' } },
     },
   });
 
@@ -141,7 +145,7 @@ try {
   const toolError = await run('tool-error', [discovery, call]);
   assert.deepEqual(toolError.responses[1], {
     jsonrpc: '2.0', id: 2,
-    result: { content: [{ type: 'text', text: 'Mali Example says [REDACTED] failed.' }], isError: true },
+    result: { content: [{ type: 'text', text: 'Mali Example says SYNTHETIC_SECRET failed.' }], isError: true },
   });
 
   for (const scenario of ['structured-error', 'empty-tool-error', 'jsonrpc-error', 'binary', 'resource', 'metadata', 'unknown-method']) {

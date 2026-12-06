@@ -172,7 +172,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
           outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
-          if (entry.settings.mode === 'secrets-only' &&
+          if (entry.settings.mode === 'rules-only' &&
               frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
             throw new Error('Response deadline expired');
           }
@@ -183,7 +183,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
         let encoded = JSON.stringify(outgoing) + '\n';
-        if (entry.settings.mode === 'secrets-only' &&
+        if (entry.settings.mode === 'rules-only' &&
             frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;

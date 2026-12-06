@@ -15,7 +15,7 @@ test('wrapper checks ingress time after a late multipart response completes', as
   try {
     await mkdir(state, { recursive: true });
     await writeFile(join(state, 'settings.json'), JSON.stringify({
-      version: 1, mode: 'secrets-only', activeModel: null, limits,
+      version: 1, mode: 'rules-only', activeModel: null, limits,
     }));
     const upstream = String.raw`
       process.stdin.on('data', () => {

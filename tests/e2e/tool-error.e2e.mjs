@@ -41,7 +41,7 @@ async function runScenario(scenario) {
 
 const ok = await runScenario('tool-error');
 assert.deepEqual(ok, { jsonrpc: '2.0', id: 2, result: {
-  content: [{ type: 'text', text: 'Mali Example reports [REDACTED] was rejected.' }], isError: true,
+  content: [{ type: 'text', text: 'Mali Example reports SYNTHETIC_SECRET was rejected.' }], isError: true,
 } });
 const blocked = await runScenario('structured-error');
 assert.deepEqual(blocked, { jsonrpc: '2.0', id: 2, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });

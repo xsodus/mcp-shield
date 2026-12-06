@@ -1,8 +1,7 @@
 import { compileSchema, type OutputSchema } from './output-schema.js';
 import { mapToolResultFields } from '../chunking/source-map.js';
 import { z } from 'zod';
-import { scanKnown } from '../scanner/known.js';
-import { detect } from './detector.js';
+import { isSensitiveSchemaKey, scanKnown } from '../scanner/known.js';
 import type { Settings } from '../storage/state.js';
 
 const textBlock = z.strictObject({ type: z.literal('text'), text: z.string() });
@@ -12,11 +11,6 @@ const envelope = z.strictObject({
 const response = envelope.extend({
   result: z.strictObject({ content: z.array(textBlock).default([]), isError: z.boolean().optional(), structuredContent: z.unknown().optional() }),
 });
-const findings = z.array(z.strictObject({
-  type: z.enum(['token', 'api-key', 'jwt']), text: z.string().min(1),
-  start: z.number().int().nonnegative(), end: z.number().int().positive(),
-}));
-
 const empty = z.strictObject({});
 const initialize = envelope.extend({
   result: z.strictObject({
@@ -37,7 +31,8 @@ function splitsSurrogate(text: string, offset: number): boolean {
 }
 
 function sanitize(text: string, path: string): string {
-  const matches = [...scanKnown(text), ...findings.parse(detect(text, path))];
+  void path;
+  const matches = scanKnown(text);
   let end = text.length;
   const parts: string[] = [];
   let previous: typeof matches[number] | undefined;
@@ -52,19 +47,19 @@ function sanitize(text: string, path: string): string {
   }
   parts.push(text.slice(0, end));
   const safe = parts.reverse().join('');
-  if (scanKnown(safe).length || findings.parse(detect(safe, path)).length) throw new Error('Residual finding');
+  if (scanKnown(safe).length) throw new Error('Residual finding');
   return safe;
 }
 
 function checkIdentifier(text: string): void {
-  if (scanKnown(text).length || findings.parse(detect(text)).length) throw new Error('Unsafe protocol identifier');
+  if (scanKnown(text).length) throw new Error('Unsafe protocol identifier');
 }
 
 export function inspect(value: unknown, method: unknown, settings: Settings,
   catalog: Map<string, OutputSchema | undefined>, schema?: OutputSchema): unknown {
   if (method === 'initialize') {
     const message = initialize.parse(value);
-    if (settings.mode === 'secrets-only') {
+    if (settings.mode === 'rules-only') {
       checkIdentifier(message.result.serverInfo.name);
       checkIdentifier(message.result.serverInfo.version);
     }
@@ -72,20 +67,19 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
   }
   if (method === 'tools/list') {
     const message = list.parse(value);
-    if (settings.mode === 'secrets-only') {
-      // Even an empty list must encounter the detector availability gate.
+    if (settings.mode === 'rules-only') {
       checkIdentifier('tools/list');
     }
     for (const [index, tool] of message.result.tools.entries()) {
       if (catalog.has(tool.name)) throw new Error('Duplicate tool');
-      if (settings.mode === 'secrets-only') {
+      if (settings.mode === 'rules-only') {
         checkIdentifier(tool.name);
         if (tool.description !== undefined) tool.description = sanitize(tool.description, `/tools/${index}/description`);
       }
       const compiled = tool.outputSchema === undefined ? undefined : compileSchema(tool.outputSchema, key => {
-        if (settings.mode === 'secrets-only') {
+        if (settings.mode === 'rules-only') {
           checkIdentifier(key);
-          if (/passw(?:or)?d|secret|token|credential|api[_-]?key|private[_-]?key/i.test(key)) throw new Error('Sensitive property');
+          if (isSensitiveSchemaKey(key)) throw new Error('Sensitive property');
         }
       });
       catalog.set(tool.name, compiled);
@@ -101,7 +95,7 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
   const mapText = settings.mode === 'original' ? (text: string) => text : sanitize;
   if (isError && message.result.structuredContent !== undefined) throw new Error('Structured error result is unsupported');
   if (!isError && schema) {
-    if (settings.mode === 'secrets-only') checkIdentifier('structuredContent');
+    if (settings.mode === 'rules-only') checkIdentifier('structuredContent');
   }
   const mapped = mapToolResultFields(message.result, isError ? undefined : schema, mapText);
   message.result.content = mapped.content;
