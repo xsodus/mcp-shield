@@ -115,4 +115,50 @@ describe('in-memory JSON MCP config restore planner', () => {
     expect(() => planJsonMcpServerRestoreBatch([' '], original, expected, expected)).toThrow(TypeError);
     expect(() => planJsonMcpServerRestoreBatch(['selected'], original, expected, { bad: undefined } as unknown as JsonObject)).toThrow(TypeError);
   });
+
+  it('accepts dense ordinary JSON arrays and clones their nested values', () => {
+    const before = { selected: { command: 'synthetic-wrapped', args: ['one', { value: 2 }] } } as JsonObject;
+    const source = { selected: { command: 'synthetic-original', args: ['original', { value: 1 }] } } as JsonObject;
+    const planned = planJsonMcpServerRestoreBatch(['selected'], source, before, before);
+    expect(planned.servers.selected).toEqual(source.selected);
+    expect(planned.servers.selected).not.toBe(source.selected);
+    expect((planned.servers.selected as JsonObject).args).not.toBe((source.selected as JsonObject).args);
+  });
+
+  it('rejects sparse and accessor selection arrays without invoking getters', () => {
+    const sparse = new Array(1) as string[];
+    expect(() => planJsonMcpServerRestoreBatch(sparse, original, expected, expected)).toThrow('Invalid synthetic restore batch input');
+
+    let reads = 0;
+    const accessor = [] as unknown as string[];
+    Object.defineProperty(accessor, '0', { enumerable: true, configurable: true, get: () => { reads += 1; return 'selected'; } });
+    Object.defineProperty(accessor, 'length', { value: 1 });
+    expect(() => planJsonMcpServerRestoreBatch(accessor, original, expected, expected)).toThrow('Invalid synthetic restore batch input');
+    expect(reads).toBe(0);
+  });
+
+  it('rejects accessor, sparse, and custom-property value arrays without invoking getters', () => {
+    let reads = 0;
+    const accessorArray: unknown[] = [];
+    Object.defineProperty(accessorArray, '0', { enumerable: true, configurable: true, get: () => { reads += 1; return 'value'; } });
+    Object.defineProperty(accessorArray, 'length', { value: 1 });
+    const sparseArray = new Array(1);
+    const customArray = ['value'] as unknown[] & { extra?: string };
+    customArray.extra = 'not JSON';
+    const frozenArray = Object.freeze(['value']);
+
+    for (const value of [accessorArray, sparseArray, customArray, frozenArray]) {
+      const invalidOriginal: JsonObject = { selected: value as never };
+      expect(() => planJsonMcpServerRestoreBatch(['selected'], invalidOriginal, expected, expected)).toThrow('Invalid synthetic restore batch input');
+    }
+    expect(reads).toBe(0);
+  });
+
+  it('rejects object accessors without invoking them and returns only fixed validation errors', () => {
+    let reads = 0;
+    const accessorObject = {} as JsonObject;
+    Object.defineProperty(accessorObject, 'selected', { enumerable: true, configurable: true, get: () => { reads += 1; return { command: 'synthetic' }; } });
+    expect(() => planJsonMcpServerRestoreBatch(['selected'], accessorObject, expected, expected)).toThrow('Invalid synthetic restore batch input');
+    expect(reads).toBe(0);
+  });
 });
