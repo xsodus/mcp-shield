@@ -5,13 +5,17 @@ import { startSyntheticFixture, stopSyntheticFixture, waitForSyntheticReady } fr
 
 const children = new Set();
 const endpoints = new Set();
+const cleanupErrors = [];
 
 async function run(mode) {
   const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
   endpoints.add(endpoint);
-  const child = await startSyntheticFixture(endpoint, mode, { onChild: owned => children.add(owned) });
+  const child = await startSyntheticFixture(endpoint, mode, {
+    onChild: owned => children.add(owned),
+    onCleanupError: error => cleanupErrors.push(error),
+  });
   return { child, endpoint };
 }
 
@@ -50,5 +54,6 @@ const childResults = await Promise.allSettled([...children].map(stopSyntheticFix
 const endpointResults = await Promise.allSettled([...endpoints].map(endpoint => endpoint.close()));
 const failures = [];
 for (const result of [...childResults, ...endpointResults]) if (result.status === 'rejected') failures.push(result.reason);
+failures.push(...cleanupErrors);
 if (runError !== undefined) failures.unshift(runError);
 if (failures.length > 0) throw new AggregateError(failures, 'Synthetic worker lifecycle or teardown failed.');

@@ -11,13 +11,18 @@ import { startSyntheticFixture, stopSyntheticFixture, waitForSyntheticReady } fr
 const fixture = fileURLToPath(new URL('./fixtures/synthetic-worker-child.mjs', import.meta.url));
 const children = new Set<ChildProcess>();
 const endpoints: Awaited<ReturnType<typeof listenPrivateWorkerEndpoint>>[] = [];
+const cleanupErrors: Error[] = [];
 
 async function launch(mode: 'ready-hold' | 'stubborn-hold' | 'exit-early' | 'bad-credential' | 'no-ready', spawnChild = spawn) {
   const endpoint = await listenPrivateWorkerEndpoint((request: WorkerRequest) => Promise.resolve({
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
   endpoints.push(endpoint);
-  const child = await startSyntheticFixture(endpoint, mode, { onChild: owned => children.add(owned), spawnChild });
+  const child = await startSyntheticFixture(endpoint, mode, {
+    onChild: owned => children.add(owned),
+    onCleanupError: error => cleanupErrors.push(error),
+    spawnChild,
+  });
   return { child, endpoint };
 }
 
@@ -27,6 +32,7 @@ afterEach(async () => {
   const endpointResults = await Promise.allSettled(endpoints.splice(0).map(endpoint => endpoint.close()));
   const failures: unknown[] = [];
   for (const result of [...childResults, ...endpointResults]) if (result.status === 'rejected') failures.push(result.reason);
+  failures.push(...cleanupErrors.splice(0));
   if (failures.length > 0) throw new AggregateError(failures, 'Synthetic worker teardown failed.');
 });
 
@@ -84,7 +90,7 @@ describe('synthetic subprocess lifecycle seam', () => {
       return child as unknown as ChildProcess;
     }) as typeof spawn;
     const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
-      onChild: owned => children.add(owned), spawnChild,
+      onChild: owned => children.add(owned), onCleanupError: error => cleanupErrors.push(error), spawnChild,
     }).catch((error: unknown) => error);
     expect(startResult).toBeInstanceOf(Error);
     if (!(startResult instanceof Error)) throw new Error('Expected a sanitized startup failure.');
@@ -118,12 +124,102 @@ describe('synthetic subprocess lifecycle seam', () => {
       return child as unknown as ChildProcess;
     }) as typeof spawn;
     const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
-      onChild: owned => children.add(owned), spawnChild,
+      onChild: owned => children.add(owned), onCleanupError: error => cleanupErrors.push(error), spawnChild,
     }).catch((error: unknown) => error);
     expect(startResult).toBeInstanceOf(Error);
     if (!(startResult instanceof Error)) throw new Error('Expected a sanitized handoff failure.');
     expect(startResult.message).toBe('Synthetic worker startup failed safely.');
     expect(startResult.message).not.toContain(endpoint.token);
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(children.has(child as unknown as ChildProcess)).toBe(true);
+  });
+
+  it('bounds spawn wait without signaling an unspawned child, then stops a late spawn', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    endpoints.push(endpoint);
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn(() => {
+        queueMicrotask(() => child.emit('close', null, 'SIGTERM'));
+        return true;
+      }),
+    });
+    const end = vi.spyOn(child.stdin, 'end');
+    const spawnChild = (() => child as unknown as ChildProcess) as typeof spawn;
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
+      onChild: owned => children.add(owned),
+      onCleanupError: error => cleanupErrors.push(error),
+      spawnChild,
+      spawnTimeoutMs: 10,
+    }).catch((error: unknown) => error);
+    expect(startResult).toBeInstanceOf(Error);
+    if (!(startResult instanceof Error)) throw new Error('Expected a bounded startup failure.');
+    expect(startResult.message).toBe('Synthetic worker startup failed safely.');
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(end).not.toHaveBeenCalled();
+    const closed = new Promise<void>(resolve => child.once('close', () => resolve()));
+    child.emit('spawn');
+    await closed;
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it('reports a late-spawn teardown failure without leaking process diagnostics', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    endpoints.push(endpoint);
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn(() => true),
+    });
+    const spawnChild = (() => child as unknown as ChildProcess) as typeof spawn;
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
+      onChild: owned => children.add(owned),
+      onCleanupError: error => cleanupErrors.push(error),
+      spawnChild,
+      spawnTimeoutMs: 10,
+    }).catch((error: unknown) => error);
+    expect(startResult).toBeInstanceOf(Error);
+    const cleanupReported = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => { clearInterval(poll); reject(new Error('cleanup failure was not reported')); }, 1_500);
+      const poll = setInterval(() => {
+        if (cleanupErrors.length > 0) { clearTimeout(timeout); clearInterval(poll); resolve(); }
+      }, 10);
+    });
+    child.emit('spawn');
+    await cleanupReported;
+    expect(child.kill).toHaveBeenCalledTimes(2);
+    expect(cleanupErrors[0]?.message).toBe('Synthetic worker teardown failed safely.');
+    expect(cleanupErrors[0]?.message).not.toContain(endpoint.token);
+    cleanupErrors.splice(0);
+    child.emit('close', null, 'SIGKILL');
+  });
+
+  it('bounds a stalled stdin handoff and confirms child termination', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    endpoints.push(endpoint);
+    const stdin = Object.assign(new EventEmitter(), { end: vi.fn(() => stdin) });
+    const child = Object.assign(new EventEmitter(), {
+      stdin, stdout: new PassThrough(), kill: vi.fn(() => {
+        queueMicrotask(() => child.emit('close', null, 'SIGTERM'));
+        return true;
+      }),
+    });
+    const spawnChild = (() => {
+      queueMicrotask(() => child.emit('spawn'));
+      return child as unknown as ChildProcess;
+    }) as typeof spawn;
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
+      onChild: owned => children.add(owned),
+      onCleanupError: error => cleanupErrors.push(error),
+      spawnChild,
+      handoffTimeoutMs: 10,
+    }).catch((error: unknown) => error);
+    expect(startResult).toBeInstanceOf(Error);
+    if (!(startResult instanceof Error)) throw new Error('Expected a bounded handoff failure.');
+    expect(startResult.message).toBe('Synthetic worker startup failed safely.');
     expect(child.kill).toHaveBeenCalledOnce();
     expect(children.has(child as unknown as ChildProcess)).toBe(true);
   });

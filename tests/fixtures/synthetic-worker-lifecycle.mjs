@@ -29,10 +29,18 @@ export async function stopSyntheticFixture(child) {
   await waitForClose(child, state, 500);
 }
 
-export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spawnChild = spawn } = {}) {
+export function startSyntheticFixture(endpoint, mode, {
+  onChild = () => {},
+  onCleanupError = () => {},
+  spawnChild = spawn,
+  spawnTimeoutMs = 1_000,
+  handoffTimeoutMs = 1_000,
+} = {}) {
   return new Promise((resolve, reject) => {
     let child;
     let settled = false;
+    let spawnTimer;
+    let handoffTimer;
     let cleanupHandoff = () => {};
     try {
       child = spawnChild(process.execPath, [FIXTURE, mode], {
@@ -47,7 +55,16 @@ export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spaw
 
     const state = { spawned: false, closed: false, failed: false };
     states.set(child, state);
+    const reportCleanupFailure = () => {
+      try { onCleanupError(new Error(EXIT_FAILURE)); } catch { /* owner callbacks must not leak diagnostics */ }
+    };
+    const onLateSpawn = () => {
+      state.spawned = true;
+      void stopSyntheticFixture(child).catch(reportCleanupFailure);
+    };
     const cleanupSpawnWait = () => {
+      clearTimeout(spawnTimer);
+      clearTimeout(handoffTimer);
       child.removeListener('spawn', onSpawn);
       cleanupHandoff();
     };
@@ -57,6 +74,7 @@ export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spaw
       cleanupSpawnWait();
       const finish = () => reject(new Error(START_FAILURE));
       if (!state.spawned) {
+        if (!state.closed) child.once('spawn', onLateSpawn);
         finish();
         return;
       }
@@ -70,6 +88,7 @@ export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spaw
     const onSpawn = () => {
       state.spawned = true;
       if (state.failed || state.closed) { fail(); return; }
+      handoffTimer = setTimeout(fail, handoffTimeoutMs);
       const onHandoffError = () => fail();
       const onHandoffClose = () => fail();
       cleanupHandoff = () => {
@@ -97,6 +116,7 @@ export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spaw
     child.stdout.on('error', onStdoutError);
     child.once('spawn', onSpawn);
     onChild(child);
+    spawnTimer = setTimeout(fail, spawnTimeoutMs);
   });
 }
 
