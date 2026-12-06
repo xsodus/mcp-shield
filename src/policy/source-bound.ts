@@ -9,6 +9,7 @@ const modelResponse = z.strictObject({
     start: z.number().int().nonnegative().safe(),
     end: z.number().int().positive().safe(),
     type: findingType,
+    text: z.string().min(1).max(65536),
   })).max(256),
 });
 
@@ -28,12 +29,12 @@ function safeBoundary(text: string, offset: number): boolean {
 function invalid(): never { throw new Error('Invalid source-bound model finding'); }
 
 /**
- * Verify numeric findings against one trusted decoded source window. Model offsets
- * are relative to `source.start..source.end`, never to an instruction/template.
- * Matched text is derived internally and is never accepted from or logged to the model.
+ * Verify findings against one complete trusted decoded source field. Model offsets
+ * are relative to that field, never to an instruction/template. The bounded text
+ * claim must exactly match the original source slice and is never logged.
  */
 export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unknown): Map<string, string> & { diagnostics: string[] } {
-  if (!safeBoundary(source.text, source.start) || !safeBoundary(source.text, source.end) || source.start >= source.end ||
+  if (source.start !== 0 || source.end !== source.text.length || !safeBoundary(source.text, source.start) || !safeBoundary(source.text, source.end) || source.start >= source.end ||
       source.end - source.start > 1_048_576 || source.sourceId.length > 128 || source.path.length > 1024) invalid();
   const parsed = modelResponse.safeParse(raw);
   if (!parsed.success || parsed.data.sourceId !== source.sourceId) invalid();
@@ -43,6 +44,7 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
     if (!safeBoundary(windowText, finding.start) || !safeBoundary(windowText, finding.end) || finding.start >= finding.end) invalid();
     const absoluteStart = source.start + finding.start;
     const absoluteEnd = source.start + finding.end;
+    if (source.text.slice(absoluteStart, absoluteEnd) !== finding.text) invalid();
     const key = `${absoluteStart}:${absoluteEnd}:${finding.type}`;
     if (seen.has(key)) return undefined;
     seen.add(key);
@@ -61,7 +63,13 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
     type: finding.type, text: source.text.slice(source.start + finding.start, source.start + finding.end),
   }));
   const window: FindingWindow = { chunkId: source.sourceId, path: source.path, start: source.start, end: source.end, boundaries: [0, source.end - source.start] };
-  return applyFindings(new Map([[source.path, source.text]]), [window], [{ expectedChunkId: source.sourceId, raw: {
+  const result = applyFindings(new Map([[source.path, source.text]]), [window], [{ expectedChunkId: source.sourceId, raw: {
     chunkId: source.sourceId, findings: [...converted, ...deterministic],
   } }]);
+  const sanitized = result.get(source.path);
+  if (sanitized === undefined) invalid();
+  try {
+    if (scanKnown(sanitized).length > 0) invalid();
+  } catch { throw new Error('Response blocked by credential finding'); }
+  return result;
 }

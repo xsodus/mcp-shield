@@ -4,7 +4,7 @@ import { verifySourceBoundFindings } from '../src/policy/source-bound.js';
 const source = (text: string, start = 0, end = text.length) => ({ sourceId: 'field-1', path: '/content/0/text', text, start, end });
 const finding = (sourceText: string, needle: string, type = 'token') => {
   const start = sourceText.indexOf(needle);
-  return { start, end: start + needle.length, type };
+  return { start, end: start + needle.length, type, text: needle };
 };
 
 describe('source-bound model findings', () => {
@@ -24,6 +24,18 @@ describe('source-bound model findings', () => {
     expect(result.get('/content/0/text')).toBe('safe [REDACTED] value');
   });
 
+  it('redacts a model-only non-signature span only with an exact source echo', () => {
+    const text = 'safe model-only phrase';
+    const start = text.indexOf('model-only');
+    const result = verifySourceBoundFindings(source(text), {
+      sourceId: 'field-1', findings: [{ start, end: start + 10, type: 'token', text: 'model-only' }],
+    });
+    expect(result.get('/content/0/text')).toBe('safe [REDACTED] phrase');
+    expect(() => verifySourceBoundFindings(source(text), {
+      sourceId: 'field-1', findings: [{ start, end: start + 10, type: 'token', text: 'wrong-echo' }],
+    })).toThrow('Invalid source-bound');
+  });
+
   it('rejects missing or mismatched identifiers, extra fields, and spans outside the trusted window', () => {
     expect(() => verifySourceBoundFindings(source('safe value'), { findings: [] })).toThrow('Invalid source-bound');
     expect(() => verifySourceBoundFindings(source('safe value'), { sourceId: 'other', findings: [] })).toThrow('Invalid source-bound');
@@ -32,23 +44,23 @@ describe('source-bound model findings', () => {
     const token = 'npm_SYNTHETICTOKEN1234567890';
     const start = text.indexOf(token);
     expect(() => verifySourceBoundFindings(source(text, start, start + token.length - 1), {
-      sourceId: 'field-1', findings: [{ start: 0, end: token.length, type: 'token' }],
+      sourceId: 'field-1', findings: [{ start: 0, end: token.length, type: 'token', text: token }],
     })).toThrow('Invalid source-bound');
   });
 
   it('rejects surrogate-splitting and ambiguous overlaps but blocks credential findings', () => {
     const text = '🐘 secret-like';
     expect(() => verifySourceBoundFindings(source(text), {
-      sourceId: 'field-1', findings: [{ start: 1, end: 3, type: 'token' }],
+      sourceId: 'field-1', findings: [{ start: 1, end: 3, type: 'token', text: 'ignored' }],
     })).toThrow('Invalid source-bound');
     const overlapText = 'abcdef';
     expect(() => verifySourceBoundFindings(source(overlapText), {
-      sourceId: 'field-1', findings: [{ start: 0, end: 3, type: 'token' }, { start: 2, end: 5, type: 'api-key' }],
+      sourceId: 'field-1', findings: [{ start: 0, end: 3, type: 'token', text: 'abc' }, { start: 2, end: 5, type: 'api-key', text: 'cde' }],
     })).toThrow('Invalid source-bound');
     const password = 'password = synthetic-only';
     const start = password.indexOf('password');
     expect(() => verifySourceBoundFindings(source(password), {
-      sourceId: 'field-1', findings: [{ start, end: start + 8, type: 'password' }],
+      sourceId: 'field-1', findings: [{ start, end: start + 8, type: 'password', text: 'password' }],
     })).toThrow('Response blocked by credential finding');
   });
 });
