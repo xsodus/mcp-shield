@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "label": "synthetic",
+  "observations": [
+    { "id": "small-cold-1", "sizeBytes": 128, "phase": "cold", "outcome": "ok", "wallNs": 10000000, "cpuUserUs": 3000, "cpuSystemUs": 1000, "peakRssBytes": 2000000 },
+    { "id": "small-cold-timeout", "sizeBytes": 128, "phase": "cold", "outcome": "timeout" },
+    { "id": "small-warm-1", "sizeBytes": 128, "phase": "warm", "outcome": "ok", "wallNs": 2000000, "cpuUserUs": 1000, "cpuSystemUs": 0, "peakRssBytes": null },
+    { "id": "large-warm-error", "sizeBytes": 1024, "phase": "warm", "outcome": "error" }
+  ]
+}
