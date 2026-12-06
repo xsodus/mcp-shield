@@ -1,6 +1,7 @@
 export interface Tokenizer {
   /** Monotonic UTF-16 offsets, including 0 and text.length, for tokenizer token boundaries. */
   boundaries(text: string): number[];
+  countRenderedPromptTokens(prompt: string): number;
 }
 
 export interface WindowInput {
@@ -62,7 +63,9 @@ export function planWindows(input: WindowInput): PlannedWindow[] {
       const end = boundaries[endToken];
       const chunk = { path, text: text.slice(start, end), start, end };
       const prompt = input.renderPrompt(chunk);
-      const promptTokens = tokenizer.boundaries(prompt).length - 1;
+      const promptTokens = tokenizer.countRenderedPromptTokens(prompt);
+      if (!Number.isSafeInteger(promptTokens) || promptTokens < 0 ||
+          (prompt.length > 0 && promptTokens === 0)) throw new Error('Invalid rendered prompt token count');
       if (promptTokens <= availablePromptTokens) {
         accepted = { ...chunk, prompt, promptTokens, tokenStart: startToken, tokenEnd: endToken };
         break;
