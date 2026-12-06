@@ -42,9 +42,12 @@ for await (const line of createInterface({ input: process.stdin })) { let reques
 }`;
 
 async function stopChild(child) {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null) return true;
   child.kill('SIGTERM');
-  await new Promise((resolve) => { const timer = setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); resolve(); }, 500); child.once('close', () => { clearTimeout(timer); resolve(); }); });
+  await waitForClose(child, 500);
+  if (child.exitCode === null) child.kill('SIGKILL');
+  await waitForClose(child, 1000);
+  return child.exitCode !== null;
 }
 
 function settlePending(pending, error) {
@@ -75,20 +78,20 @@ async function runMode(mode) {
     const setArgs = mode === 'rules-only' ? ['policy', 'use', 'rules-only'] : ['policy', 'use', 'rules+ollama', '--model', MODEL, '--digest', DIGEST, '--local-only'];
     if (!await runActivation([cli, ...setArgs], env)) return { mode, status: 'INCOMPLETE', reason: 'policy-activation-failed', cases: fixedCases.map(({ id, expected }) => ({ id, expected: expected[mode], observed: 'missing', correct: false })), timings: null, quality: null };
   child = spawn(process.execPath, [cli, 'wrap', process.execPath, '--input-type=module', '-e', upstream], { env, stdio: ['pipe', 'pipe', 'pipe'] });
-  let bytes = 0; let carry = ''; const decoder = new StringDecoder('utf8'); const pending = new Map(); let protocolError = null;
-  const closed = new Promise((resolve) => child.once('close', (code, signal) => { settlePending(pending, new Error('wrapper-closed')); resolve({ code, signal }); }));
-  child.once('error', (error) => { protocolError = 'spawn-error'; settlePending(pending, error); });
-  child.stdin.once('error', (error) => { protocolError = 'stdin-error'; settlePending(pending, error); });
+  let bytes = 0; let carry = ''; const decoder = new StringDecoder('utf8'); const pending = new Map(); const seenIds = new Set(); let protocolError = null; let closeReject;
+  const closed = new Promise((resolve, reject) => { closeReject = reject; child.once('close', (code, signal) => { settlePending(pending, new Error('wrapper-closed')); resolve({ code, signal }); }); });
+  child.once('error', (error) => { protocolError = 'spawn-error'; settlePending(pending, error); closeReject(error); });
+  child.stdin.once('error', (error) => { protocolError = 'stdin-error'; settlePending(pending, error); closeReject(error); });
   child.stderr.resume();
   child.stdout.on('data', (chunk) => {
     bytes += chunk.length; if (bytes > MAX_OUTPUT_BYTES) { protocolError = 'output-limit'; settlePending(pending, new Error('output-limit')); void stopChild(child); return; }
     carry += decoder.write(chunk);
-    let newline; while ((newline = carry.indexOf('\n')) >= 0) { const line = carry.slice(0, newline); carry = carry.slice(newline + 1); if (!line) continue; try { const message = JSON.parse(line); if (message.id !== undefined && pending.has(message.id)) { pending.get(message.id).resolve(message); pending.delete(message.id); } } catch { protocolError = 'malformed-response'; settlePending(pending, new Error('malformed-response')); void stopChild(child); } }
+    let newline; while ((newline = carry.indexOf('\n')) >= 0) { const line = carry.slice(0, newline); carry = carry.slice(newline + 1); if (!line) continue; try { const message = JSON.parse(line); if (message.id !== undefined) { if (seenIds.has(message.id) || !pending.has(message.id)) { protocolError = 'unmatched-response'; settlePending(pending, new Error('unmatched-response')); void stopChild(child); } else { seenIds.add(message.id); pending.get(message.id).resolve(message); pending.delete(message.id); } } } catch { protocolError = 'malformed-response'; settlePending(pending, new Error('malformed-response')); void stopChild(child); } }
   });
   const sendRequest = (request) => new Promise((resolve, reject) => { pending.set(request.id, { resolve, reject }); try { child.stdin.write(`${JSON.stringify(request)}\n`); } catch { pending.delete(request.id); reject(new Error('stdin-error')); } });
   const sendNotification = (request) => { try { child.stdin.write(`${JSON.stringify(request)}\n`); } catch { protocolError = 'stdin-error'; settlePending(pending, new Error('stdin-error')); } };
-  const watchdog = setTimeout(() => { protocolError = 'watchdog'; settlePending(pending, new Error('watchdog')); void stopChild(child); }, MAX_RUNTIME_MS);
-  const started = performance.now(); const responses = [];
+  const watchdog = setTimeout(() => { protocolError = 'watchdog'; const error = new Error('watchdog'); settlePending(pending, error); closeReject(error); void stopChild(child); }, MAX_RUNTIME_MS);
+  let closeTimer; const started = performance.now(); const responses = [];
   try {
     const initialized = await sendRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
     if (!initialized.result || initialized.result.protocolVersion !== '2025-03-26' || initialized.result.capabilities?.tools === undefined || initialized.result.serverInfo?.name !== 'pilot-synthetic') throw new Error('invalid-initialize');
@@ -97,9 +100,13 @@ async function runMode(mode) {
     if (!Array.isArray(catalog.result?.tools) || catalog.result.tools.length !== 1 || catalog.result.tools[0]?.name !== 'fixture' || typeof catalog.result.tools[0]?.inputSchema !== 'object') throw new Error('invalid-catalog');
     for (const [index, fixture] of fixedCases.entries()) responses.push({ fixture, response: await sendRequest({ jsonrpc: '2.0', id: index + 3, method: 'tools/call', params: { name: 'fixture', arguments: { scenario: fixture.scenario } } }) });
     child.stdin.end();
-    await closed;
+    const closeWait = new Promise((_, reject) => { closeTimer = setTimeout(() => reject(new Error('close-timeout')), 2000); });
+    const result = await Promise.race([closed, closeWait]);
+    if (result.code !== 0 || result.signal !== null) throw new Error('nonzero-wrapper-exit');
+    carry += decoder.end();
+    if (carry.length > 0) throw new Error('truncated-response');
   } catch { protocolError ??= 'protocol-failed'; await stopChild(child); }
-  clearTimeout(watchdog);
+  clearTimeout(closeTimer); clearTimeout(watchdog);
   const cases = fixedCases.map((fixture) => {
     const response = responses.find((entry) => entry.fixture.id === fixture.id)?.response;
     const text = response?.result?.content?.find((item) => typeof item.text === 'string')?.text;
@@ -116,6 +123,7 @@ async function runMode(mode) {
 const modes = [];
 for (const mode of ['rules-only', 'rules+ollama']) modes.push(await runMode(mode));
 const complete = modes.every((mode) => mode.status === 'COMPLETE');
-const report = { status: complete ? 'COMPLETE' : 'INCOMPLETE', endpoint: ENDPOINT, localOnlyAssurance: true, corpus: fixedCases.map(({ id }) => id), modes };
+const reportModes = complete ? modes : modes.map((mode) => ({ ...mode, timings: null, quality: null }));
+const report = { status: complete ? 'COMPLETE' : 'INCOMPLETE', endpoint: ENDPOINT, localOnlyAssurance: true, corpus: fixedCases.map(({ id }) => id), modes: reportModes };
 if (complete) report.elapsedMs = Number((performance.now() - startedAt).toFixed(3));
 console.log(JSON.stringify(report));
