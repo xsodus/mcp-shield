@@ -4,8 +4,24 @@ export function isRootMountReadOnly(mountInfo) {
   for (const line of mountInfo.split('\n')) {
     const fields = line.trim().split(/\s+/);
     if (fields[4] === '/') {
-      if (fields.length < 7 || rootOptions !== undefined) return false;
-      rootOptions = fields[5];
+      const separator = fields.indexOf('-', 6);
+      const mountOptions = fields[5]?.split(',');
+      const validRow = fields.length >= 10
+        && /^\d+$/.test(fields[0])
+        && /^\d+$/.test(fields[1])
+        && /^\d+:\d+$/.test(fields[2])
+        && fields[3].length > 0
+        && fields[4] === '/'
+        && mountOptions?.length > 0
+        && mountOptions.every(option => option.length > 0)
+        && mountOptions.some(option => option === 'ro' || option === 'rw')
+        && !(mountOptions.includes('ro') && mountOptions.includes('rw'))
+        && separator >= 6
+        && separator + 3 === fields.length - 1
+        && fields.slice(separator + 1).every(value => value.length > 0)
+        && fields[separator + 3].split(',').every(option => option.length > 0);
+      if (!validRow || rootOptions !== undefined) return false;
+      rootOptions = mountOptions.join(',');
     }
   }
   if (rootOptions !== undefined) {

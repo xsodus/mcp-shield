@@ -14,10 +14,12 @@ test('root write probe is not called unless mountinfo proves root is read-only',
   const unavailable = 'malformed mount information';
   const readonly = '31 25 0:28 / / ro,nosuid - overlay overlay rw';
   const duplicate = `${readonly}\n32 25 0:29 / / rw,nosuid - overlay overlay rw`;
+  const malformedRoot = 'invalid invalid invalid invalid / ro garbage';
 
   assert.deepEqual(afterReadOnlyRootCheck(writable, attempt), { checked: false, result: false });
   assert.deepEqual(afterReadOnlyRootCheck(unavailable, attempt), { checked: false, result: false });
   assert.deepEqual(afterReadOnlyRootCheck(duplicate, attempt), { checked: false, result: false });
+  assert.deepEqual(afterReadOnlyRootCheck(malformedRoot, attempt), { checked: false, result: false });
   assert.equal(calls, 0);
   assert.deepEqual(afterReadOnlyRootCheck(readonly, attempt), { checked: true, result: true });
   assert.equal(calls, 1);
