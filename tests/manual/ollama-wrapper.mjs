@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultSettings } from '../../dist/storage/state.js';
 
 const profile = mkdtempSync(join(tmpdir(), 'mcp-shield-ollama-wrapper-'));
+const waitExit = (child, label) => new Promise((resolve, reject) => {
+  if (child.exitCode !== null || child.signalCode !== null) { resolve(); return; }
+  const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`${label} exit watchdog expired`)); }, 3000);
+  child.once('exit', () => { clearTimeout(timer); resolve(); });
+});
 try {
   const state = join(profile, 'state');
   const digest = 'a'.repeat(64);
@@ -14,14 +19,14 @@ try {
   const invalidState = join(profile, 'invalid'); mkdirSync(invalidState);
   const before = JSON.stringify({ ...defaultSettings, mode: 'rules-only', ollama: null }); writeFileSync(join(invalidState, 'settings.json'), before);
   const rejected = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'rules+ollama', '--model', 'https://remote.invalid/model', '--digest', digest, '--local-only'], { env: { ...process.env, MCP_SHIELD_STATE_DIR: invalidState }, encoding: 'utf8' });
-  assert.notEqual(rejected.status, 0); const { readFileSync } = await import('node:fs'); assert.equal(readFileSync(join(invalidState, 'settings.json'), 'utf8'), before);
+  assert.notEqual(rejected.status, 0); assert.equal(readFileSync(join(invalidState, 'settings.json'), 'utf8'), before);
   const child = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state], { stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = ''; child.stdout.setEncoding('utf8'); child.stdout.on('data', (chunk) => { stdout += chunk; });
   const next = async () => { const deadline = Date.now() + 3000; while (!stdout.includes('\n')) { if (Date.now() >= deadline) { child.kill('SIGKILL'); throw new Error('wrapper fixture watchdog expired'); } await new Promise((resolve) => setTimeout(resolve, 5)); } const line = stdout.slice(0, stdout.indexOf('\n')); stdout = stdout.slice(stdout.indexOf('\n') + 1); return JSON.parse(line); };
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await next();
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await next();
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
-  const output = await next(); child.stdin.end(); await new Promise((resolve) => child.once('exit', resolve));
+  const output = await next(); child.stdin.end(); await waitExit(child, 'wrapper');
   assert.equal(output.error, undefined);
   assert.match(JSON.stringify(output), /\[REDACTED\]/);
   assert.doesNotMatch(JSON.stringify(output), /npm_SYNTHETICTOKEN1234567890/);
@@ -30,7 +35,7 @@ try {
   let oversizeStdout = ''; oversizeChild.stdout.setEncoding('utf8'); oversizeChild.stdout.on('data', (chunk) => { oversizeStdout += chunk; });
   const oversizeNext = async () => { const deadline = Date.now() + 3000; while (!oversizeStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('oversize fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = oversizeStdout.slice(0, oversizeStdout.indexOf('\n')); oversizeStdout = oversizeStdout.slice(oversizeStdout.indexOf('\n') + 1); return JSON.parse(line); };
   oversizeChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
-  const oversizeOutput = await oversizeNext(); oversizeChild.stdin.end(); await new Promise((resolve) => oversizeChild.once('exit', resolve));
+  const oversizeOutput = await oversizeNext(); oversizeChild.stdin.end(); await waitExit(oversizeChild, 'oversize');
   assert.deepEqual(oversizeOutput.error, { code: -32603, message: 'Response blocked by MCP Shield.' }); assert.equal(existsSync(`${oversizeMarker}.chat-started`), false);
   const modelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--model-only'], { stdio: ['pipe', 'pipe', 'pipe'] });
   let modelStdout = ''; modelChild.stdout.setEncoding('utf8'); modelChild.stdout.on('data', (chunk) => { modelStdout += chunk; });
@@ -38,10 +43,16 @@ try {
   modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await modelNext();
   modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await modelNext();
   modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
-  const modelOutput = await modelNext(); modelChild.stdin.end(); await new Promise((resolve) => modelChild.once('exit', resolve));
+  const modelOutput = await modelNext(); modelChild.stdin.end(); await waitExit(modelChild, 'model');
   assert.equal(modelOutput.error, undefined, JSON.stringify(modelOutput)); assert.match(JSON.stringify(modelOutput), /\[REDACTED\]/); assert.doesNotMatch(JSON.stringify(modelOutput), /synthetic response/);
+  const controlMarker = join(profile, 'control-marker');
+  const controlChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--two-fields', `--marker=${controlMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let controlStdout = ''; controlChild.stdout.setEncoding('utf8'); controlChild.stdout.on('data', (chunk) => { controlStdout += chunk; });
+  const controlDeadline = Date.now() + 3000; const controlNext = async () => { while (!controlStdout.includes('\n')) { if (Date.now() >= controlDeadline) { controlChild.kill('SIGKILL'); throw new Error('control fixture watchdog expired'); } await new Promise((resolve) => setTimeout(resolve, 5)); } const line = controlStdout.slice(0, controlStdout.indexOf('\n')); controlStdout = controlStdout.slice(controlStdout.indexOf('\n') + 1); return JSON.parse(line); };
+  controlChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n'); const controlOutput = await controlNext(); controlChild.stdin.end(); await waitExit(controlChild, 'control');
+  assert.equal(controlOutput.error, undefined); assert.equal(readFileSync(`${controlMarker}.chat-started`, 'utf8').trim().split('\n').length, 2);
   const revokeMarker = join(profile, 'revoke-marker');
-  const revokeChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--revoke', `--marker=${revokeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const revokeChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--revoke', '--two-fields', `--marker=${revokeMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let revokeStdout = ''; revokeChild.stdout.setEncoding('utf8'); revokeChild.stdout.on('data', (chunk) => { revokeStdout += chunk; });
   const revokeNext = async () => { const deadline = Date.now() + 3000; while (!revokeStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('revoke fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = revokeStdout.slice(0, revokeStdout.indexOf('\n')); revokeStdout = revokeStdout.slice(revokeStdout.indexOf('\n') + 1); return JSON.parse(line); };
   const waitMarker = async (name) => { const deadline = Date.now() + 3000; while (!existsSync(`${revokeMarker}.${name}`)) { if (Date.now() >= deadline) { revokeChild.kill('SIGKILL'); throw new Error(`missing ${name} rendezvous`); } await new Promise((resolve) => setTimeout(resolve, 5)); } };
@@ -49,8 +60,9 @@ try {
   revokeChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await revokeNext();
   revokeChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n'); await waitMarker('chat-started');
   const revoke = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'rules-only'], { env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, encoding: 'utf8' }); assert.equal(revoke.status, 0); writeFileSync(`${revokeMarker}.release`, 'go\n');
-  const revokedOutput = await revokeNext(); revokeChild.stdin.end(); await new Promise((resolve) => revokeChild.once('exit', resolve));
+  const revokedOutput = await revokeNext(); revokeChild.stdin.end(); await waitExit(revokeChild, 'revoke');
   assert.deepEqual(revokedOutput.error, { code: -32603, message: 'Response blocked by MCP Shield.' });
+  assert.equal(readFileSync(`${revokeMarker}.chat-started`, 'utf8').trim().split('\n').length, 1);
   writeFileSync(join(state, 'settings.json'), JSON.stringify(settings));
   const cancelMarker = join(profile, 'cancel-marker');
   const cancelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--cancel', `--marker=${cancelMarker}`], { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -61,6 +73,6 @@ try {
   cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await cancelNext();
   cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
   await waitCancel('chat-started'); cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3 } }) + '\n');
-  await waitCancel('abort-ack'); assert.equal(cancelStdout, ''); cancelChild.stdin.end(); await new Promise((resolve) => cancelChild.once('exit', resolve));
+  await waitCancel('abort-ack'); assert.equal(cancelStdout, ''); cancelChild.stdin.end(); await waitExit(cancelChild, 'cancel');
   process.stdout.write('PASS: built wrapper hid deterministic tokens from the model and redacted a model-only synthetic canary.\n');
 } finally { rmSync(profile, { recursive: true, force: true }); }
