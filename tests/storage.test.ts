@@ -71,10 +71,15 @@ describe('persistent state', () => {
 
   it('does not migrate malformed or contradictory retired state', async () => {
     const state = await store();
-    const legacy = { ...defaultSettings, mode: 'secrets-only', originalConfirmed: false };
-    await writeFile(join(state.directory, 'settings.json'), JSON.stringify(legacy));
-    await expect(state.activateRulesOnly()).rejects.toThrow('forwarding must remain disabled');
-    expect(JSON.parse(await readFile(join(state.directory, 'settings.json'), 'utf8'))).toEqual(legacy);
+    for (const legacy of [
+      { ...defaultSettings, mode: 'secrets-only', originalConfirmed: false },
+      { ...defaultSettings, mode: 'secrets-only', activeModel: undefined },
+      { ...defaultSettings, mode: 'secrets-only', limits: { ...defaultSettings.limits, maxFrameBytes: 'large' } },
+    ]) {
+      await writeFile(join(state.directory, 'settings.json'), JSON.stringify(legacy));
+      await expect(state.activateRulesOnly()).rejects.toThrow('forwarding must remain disabled');
+      expect(JSON.parse(await readFile(join(state.directory, 'settings.json'), 'utf8'))).toEqual(JSON.parse(JSON.stringify(legacy)));
+    }
   });
 
   it('fails safely on a stale lock and permits explicit recovery', async () => {

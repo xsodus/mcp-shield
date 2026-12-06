@@ -1,7 +1,7 @@
 import { compileSchema, type OutputSchema } from './output-schema.js';
 import { mapToolResultFields } from '../chunking/source-map.js';
 import { z } from 'zod';
-import { scanKnown } from '../scanner/known.js';
+import { isSensitiveSchemaKey, scanKnown } from '../scanner/known.js';
 import type { Settings } from '../storage/state.js';
 
 const textBlock = z.strictObject({ type: z.literal('text'), text: z.string() });
@@ -79,7 +79,7 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
       const compiled = tool.outputSchema === undefined ? undefined : compileSchema(tool.outputSchema, key => {
         if (settings.mode === 'rules-only') {
           checkIdentifier(key);
-          if (/passw(?:or)?d|secret|token|credential|api[_-]?key|private[_-]?key/i.test(key)) throw new Error('Sensitive property');
+          if (isSensitiveSchemaKey(key)) throw new Error('Sensitive property');
         }
       });
       catalog.set(tool.name, compiled);

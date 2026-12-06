@@ -103,11 +103,13 @@ test('Rules-only redacts a known signature across UTF-16 text and schema-bound f
   child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
   const lines = [];
   const next = () => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timed out waiting for synthetic redaction frame')), 5000);
+    let done = false;
+    const timer = setTimeout(() => { done = true; reject(new Error('timed out waiting for synthetic redaction frame')); }, 5000);
     const check = () => {
+      if (done) return;
       const newline = stdout.indexOf('\n');
       if (newline < 0) return setTimeout(check, 5);
-      const line = stdout.slice(0, newline); stdout = stdout.slice(newline + 1); clearTimeout(timer); resolve(JSON.parse(line));
+      const line = stdout.slice(0, newline); stdout = stdout.slice(newline + 1); done = true; clearTimeout(timer); resolve(JSON.parse(line));
     };
     check();
   });

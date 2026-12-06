@@ -62,7 +62,10 @@ test('unsupported protocol fields, sensitive identifiers and an unavailable dete
     for (const [method, result, withDetector, blocked] of [
       ['tools/list', { tools: [{ ...tool, name: raw }] }, true, false],
       ['tools/list', { tools: [{ ...tool, description: 'password = fixture-only' }] }, true, true],
-      ['tools/list', { tools: [{ ...tool, outputSchema: { type: 'object' } }] }, true, true],
+      ['tools/list', { tools: [{ ...tool, outputSchema: {
+        type: 'object', additionalProperties: false,
+        properties: { storage_account_key: { type: 'string' } }, required: ['storage_account_key'],
+      } }] }, true, true],
       ['tools/list', { tools: [] }, false, false],
       ['initialize', { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: raw, version: '1' } }, true, false],
       ['tools/call', { content: [{ type: 'text', text: 'password = fixture-only' }], structuredContent: { record: raw } }, true, true],

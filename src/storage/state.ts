@@ -18,6 +18,16 @@ export const settingsSchema = z.strictObject({
   }).refine((v) => v.overlapTokens < v.targetTokens && v.targetTokens + v.outputReserveTokens + v.safetyReserveTokens <= v.contextTokens && v.chunkDeadlineMs <= v.responseDeadlineMs),
 }).refine((s) => (s.mode === 'original') === (s.originalConfirmed === true));
 export type Settings = z.infer<typeof settingsSchema>;
+const legacySettingsSchema = z.strictObject({
+  version: z.literal(1), mode: z.literal('secrets-only'),
+  activeModel: z.string().min(1).max(128).nullable(),
+  limits: z.strictObject({
+    contextTokens: positive, targetTokens: positive, overlapTokens: z.number().int().nonnegative().safe(),
+    outputReserveTokens: positive, safetyReserveTokens: positive, maxActiveInference: z.literal(1),
+    maxWaitingResponses: z.number().int().nonnegative().safe(), idleTimeoutMs: positive,
+    chunkDeadlineMs: positive, responseDeadlineMs: positive, maxFrameBytes: positive, maxResponseTokens: positive,
+  }).refine((v) => v.overlapTokens < v.targetTokens && v.targetTokens + v.outputReserveTokens + v.safetyReserveTokens <= v.contextTokens && v.chunkDeadlineMs <= v.responseDeadlineMs),
+});
 export const defaultSettings: Settings = {
   version: 1, mode: 'rules-only', activeModel: null,
   limits: { contextTokens: 4096, targetTokens: 2048, overlapTokens: 256, outputReserveTokens: 1024,
@@ -149,13 +159,11 @@ export class StateStore {
         await this.writeAtomic('settings.json', next);
         return next;
       }
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) ||
-          (parsed as Record<string, unknown>).mode !== 'secrets-only' ||
-          Object.hasOwn(parsed, 'originalConfirmed')) {
+      const legacyResult = legacySettingsSchema.safeParse(parsed);
+      if (!legacyResult.success) {
         throw new StateError('Invalid settings.json; forwarding must remain disabled. Restore a valid backup or move the file aside and reconfigure.');
       }
-      const legacy = parsed as Record<string, unknown>;
-      const next = settingsSchema.parse({ ...legacy, mode: 'rules-only', activeModel: null });
+      const next = settingsSchema.parse({ ...legacyResult.data, mode: 'rules-only', activeModel: null });
       await this.writeAtomic('settings.json', next);
       return next;
     });

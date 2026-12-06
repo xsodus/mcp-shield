@@ -19,6 +19,18 @@ const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:sas[_-]?(?:token|signature))${assignment}([A-Za-z0-9%+/_-]{16,}={0,2})${valueBoundary}`, 'gi') },
 ];
 
+// Provider-specific structured fields are denied only by their normalized exact name.
+// This supplements (and does not replace) the existing conservative generic rule.
+const credentialFieldNames = new Set([
+  'storageaccountkey', 'storageaccesskey', 'storagekey', 'accountkey',
+  'awssecretaccesskey', 'awssessiontoken', 'clientsecret', 'serviceprincipalsecret',
+  'sassignature', 'sastoken', 'npmtoken', 'anthropicapikey', 'openaiapikey',
+]);
+export function isSensitiveSchemaKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return credentialFieldNames.has(normalized) || /passw(?:or)?d|secret|token|credential|api[_-]?key|private[_-]?key/i.test(key);
+}
+
 function contextualMatches(text: string): Finding[] {
   const assignmentFindings = contextualPatterns.flatMap(({ type, pattern }) => Array.from(text.matchAll(pattern), match => {
     const value = match[1];
