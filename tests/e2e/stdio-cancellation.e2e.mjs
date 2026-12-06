@@ -7,5 +7,5 @@ test('built wrapper propagates matching client cancellation and discards the lat
   assert.equal(result.error, undefined, result.error?.message);
   assert.equal(result.status, 0, `stdout=${result.stdout}\nstderr=${result.stderr}`);
   assert.equal(result.stderr, '');
-  assert.match(result.stdout, /PASS: built wrapper forwarded matching cancellation/);
+  assert.match(result.stdout, /PASS: built CLI suppressed the late cancelled payload/);
 });

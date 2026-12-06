@@ -27,6 +27,21 @@ async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   );
 }
 
+function isResponseFor(value: unknown, id: string | number): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const message = value as Record<string, unknown>;
+  if (message.jsonrpc !== '2.0' || JSON.stringify(message.id) !== JSON.stringify(id)) return false;
+  if (Object.hasOwn(message, 'method') || Object.hasOwn(message, 'params')) return false;
+  if (Object.hasOwn(message, 'result')) {
+    return Object.keys(message).length === 3 && typeof message.result === 'object' && message.result !== null && !Array.isArray(message.result);
+  }
+  if (!Object.hasOwn(message, 'error') || Object.keys(message).length !== 3 ||
+      typeof message.error !== 'object' || message.error === null || Array.isArray(message.error)) return false;
+  const error = message.error as Record<string, unknown>;
+  return Object.keys(error).every(key => key === 'code' || key === 'message' || key === 'data') &&
+    Number.isSafeInteger(error.code) && typeof error.message === 'string';
+}
+
 export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
   const initial = await state.readSettings();
@@ -138,10 +153,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const key = JSON.stringify(upstreamId);
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
-      pending.delete(key);
+      if (!isResponseFor(value, entry.id)) throw new Error('Invalid upstream response envelope');
       // A cancellation request does not prove that the upstream stopped. Keep
       // the ID pending until its frame arrives, then discard the late payload.
-      if (entry.cancelled) continue;
+      if (entry.cancelled) { pending.delete(key); continue; }
       const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
@@ -169,6 +184,9 @@ export async function wrap(command: string, args: string[], state = new StateSto
           nextCatalog = undefined;
           encoded = JSON.stringify(outgoing) + '\n';
         }
+        if (pending.get(key) !== entry) return;
+        if (entry.cancelled) { pending.delete(key); return; }
+        pending.delete(key);
         if (nextCatalog) {
           catalog = nextCatalog;
           catalogMode = current.mode;
