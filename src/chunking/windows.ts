@@ -14,6 +14,11 @@ export interface WindowInput {
   chunkTokens: number;
   overlapTokens: number;
   renderPrompt: (chunk: { path: string; text: string; start: number; end: number }) => string;
+  /** Preferred absolute field cuts. They influence boundaries but do not partition coverage. */
+  preferredCuts?: readonly number[];
+  /** Optional aggregate limits for callers composing plans across fields. */
+  maxWindows?: number;
+  maxRenderedPromptTokens?: number;
 }
 
 export interface PlannedWindow {
@@ -42,23 +47,43 @@ function validBoundaries(text: string, offsets: number[]): void {
   }
 }
 
+function upperBound(values: readonly number[], target: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = low + Math.floor((high - low) / 2);
+    if (values[middle] <= target) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
 export function planWindows(input: WindowInput): PlannedWindow[] {
   const { path, text, tokenizer } = input;
   const numbers = [input.maxTokens, input.outputReserve, input.safetyReserve, input.chunkTokens, input.overlapTokens];
   if (numbers.some(n => !Number.isSafeInteger(n) || n < 0) || input.maxTokens === 0 ||
       input.chunkTokens === 0 || input.outputReserve + input.safetyReserve >= input.maxTokens ||
       input.overlapTokens >= input.chunkTokens) throw new Error('Invalid token window budget');
+  for (const cap of [input.maxWindows, input.maxRenderedPromptTokens]) {
+    if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 1)) throw new Error('Invalid plan cap');
+  }
   const boundaries = tokenizer.boundaries(text);
   validBoundaries(text, boundaries);
+  const tokenIndex = new Map(boundaries.map((offset, index) => [offset, index]));
+  const preferred = input.preferredCuts ?? [];
+  if (preferred.some((cut, i) => !Number.isSafeInteger(cut) || cut <= 0 || cut >= text.length ||
+      (i > 0 && cut <= preferred[i - 1]) || !tokenIndex.has(cut))) throw new Error('Invalid preferred cuts');
+  const preferredTokens = preferred.map(cut => tokenIndex.get(cut)!);
   if (text.length === 0) return [];
 
   const availablePromptTokens = input.maxTokens - input.outputReserve - input.safetyReserve;
   const windows: PlannedWindow[] = [];
+  let renderedSoFar = 0;
   let startToken = 0;
   while (startToken < boundaries.length - 1) {
     const requestedEnd = Math.min(boundaries.length - 1, startToken + input.chunkTokens);
     let accepted: PlannedWindow | undefined;
-    for (let endToken = requestedEnd; endToken > startToken; endToken--) {
+    const tryEnd = (endToken: number) => {
       const start = boundaries[startToken];
       const end = boundaries[endToken];
       const chunk = { path, text: text.slice(start, end), start, end };
@@ -68,11 +93,28 @@ export function planWindows(input: WindowInput): PlannedWindow[] {
           (prompt.length > 0 && promptTokens === 0)) throw new Error('Invalid rendered prompt token count');
       if (promptTokens <= availablePromptTokens) {
         accepted = { ...chunk, prompt, promptTokens, tokenStart: startToken, tokenEnd: endToken };
-        break;
       }
+    };
+    // Inspect only preferred cuts in this token interval, nearest first.
+    const lower = upperBound(preferredTokens, startToken);
+    let preferredIndex = upperBound(preferredTokens, requestedEnd) - 1;
+    for (; preferredIndex >= lower && !accepted; preferredIndex--) {
+      const endToken = preferredTokens[preferredIndex];
+      if (endToken === boundaries.length - 1 || endToken - input.overlapTokens > startToken) tryEnd(endToken);
+    }
+    // Soft boundaries may not fit the prompt or may be too short to advance
+    // while retaining overlap, so fall back to ordinary bounded window cuts.
+    for (let endToken = requestedEnd; endToken > startToken && !accepted; endToken--) {
+      if (preferredTokens[upperBound(preferredTokens, endToken) - 1] === endToken) continue;
+      tryEnd(endToken);
     }
     if (!accepted) throw new Error('Token budget cannot fit one safe chunk');
+    if (input.maxWindows !== undefined && windows.length >= input.maxWindows) throw new Error('Window count cap exceeded');
+    if (input.maxRenderedPromptTokens !== undefined && renderedSoFar + accepted.promptTokens > input.maxRenderedPromptTokens) {
+      throw new Error('Rendered prompt budget cap exceeded');
+    }
     windows.push(accepted);
+    renderedSoFar += accepted.promptTokens;
     if (accepted.tokenEnd === boundaries.length - 1) break;
     const nextStart = accepted.tokenEnd - input.overlapTokens;
     if (nextStart <= startToken) throw new Error('Window planner did not make forward progress');
