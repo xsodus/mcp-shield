@@ -36,10 +36,13 @@ it.each([
 
 it('recognizes SAS signatures only in explicit storage URLs and ignores nearby noise', () => {
   const value = 'd'.repeat(24);
-  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?sv=1&sig=${value}`;
-  const findings = scanKnown(text).filter(finding => finding.text === value);
+  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?sv=1&sig=${value}%3D%3D`;
+  const encoded = `${value}%3D%3D`;
+  const findings = scanKnown(text).filter(finding => finding.text === encoded);
   expect(findings).toHaveLength(1);
-  expect(findings[0].start).toBe(text.lastIndexOf(value));
+  expect(findings[0]?.start).toBe(text.lastIndexOf(encoded));
+  expect(scanKnown(`https://example.com/blob.core.windows.net/c?sig=${value}`)).toEqual([]);
+  expect(scanKnown(`https://acct.blob.core.windows.net.evil.test/c?sig=${value}`)).toEqual([]);
 });
 
 it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelated nearby assignments', () => {
@@ -47,6 +50,9 @@ it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelate
   expect(scanKnown('sha256=' + 'a'.repeat(64))).toEqual([]);
   expect(scanKnown('azure tenant name with ' + 'c'.repeat(40))).toEqual([]);
   expect(scanKnown('prefixnpm_SYNTHETICTOKEN1234567890_suffix')).toEqual([]);
+  expect(scanKnown('xaws_secret_access_key=' + 'a'.repeat(40))).toEqual([]);
+  const extended = 'aws_secret_access_key=' + 'a'.repeat(40) + 'EXTRA';
+  expect(scanKnown(extended).map(finding => finding.text)).toEqual(['a'.repeat(40) + 'EXTRA']);
   expect(scanKnown('aws_access_key_id=AKIAIOSFODNN7EXAMPLE')).toEqual([]);
   expect(scanKnown('provider=azure; value=' + 'c'.repeat(40))).toEqual([]);
 });

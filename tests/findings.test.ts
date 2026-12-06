@@ -109,6 +109,20 @@ describe('trusted response binding and span edges', () => {
     expect(result.get('/f')).toBe('[REDACTED][REDACTED]');
   });
 
+  it('folds duplicate same-span findings from different detectors once', () => {
+    const text = 'synthetic-value';
+    const map = new Map([['/f', text]]);
+    const window = { chunkId: 'duplicate', path: '/f', start: 0, end: text.length, boundaries: bounds(text) };
+    const result = applyFindings(map, [window], [{
+      expectedChunkId: 'duplicate',
+      raw: { chunkId: 'duplicate', findings: [
+        { path: '/f', start: 0, end: text.length, text, type: 'token' },
+        { path: '/f', start: 0, end: text.length, text, type: 'api-key' },
+      ] },
+    }]);
+    expect(result.get('/f')).toBe('[REDACTED]');
+  });
+
   it('rejects the aggregate finding limit before processing the batch', () => {
     const text = 'x';
     const map = new Map([['/f', text]]);

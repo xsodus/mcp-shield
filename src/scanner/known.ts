@@ -10,20 +10,37 @@ const patterns = [
 
 type Finding = { type: 'token' | 'api-key' | 'jwt'; start: number; end: number; text: string };
 const assignment = String.raw`\s*["']?\s*(?:=|:|=>)\s*["']?`;
+const keyBoundary = String.raw`(?<![A-Za-z0-9_-])`;
+const valueBoundary = String.raw`(?=["'\s;,}]|$)`;
 const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
-  { type: 'token', pattern: new RegExp(String.raw`(?:aws[_-]?(?:secret[_-]?access[_-]?key|session[_-]?token)|secret[_-]?access[_-]?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})`, 'gi') },
-  { type: 'token', pattern: new RegExp(String.raw`(?:client[_-]?secret|service[_-]?principal[_-]?secret|storage[_-]?(?:account[_-]?)?(?:access[_-]?)?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})`, 'gi') },
-  { type: 'token', pattern: new RegExp(String.raw`(?:sas[_-]?(?:token|signature))${assignment}([A-Za-z0-9%+/_-]{16,})`, 'gi') },
-  { type: 'token', pattern: /(?:https?:\/\/[^\s"']*(?:blob|file|queue|table)\.core\.windows\.net[^\s"']*[?&]sig=)([A-Za-z0-9%+/_-]{16,})/gi },
+  { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:aws[_-]?(?:secret[_-]?access[_-]?key|session[_-]?token)|secret[_-]?access[_-]?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
+  { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:client[_-]?secret|service[_-]?principal[_-]?secret|storage[_-]?(?:account[_-]?)?(?:access[_-]?)?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
+  { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:sas[_-]?(?:token|signature))${assignment}([A-Za-z0-9%+/_-]{16,})${valueBoundary}`, 'gi') },
 ];
 
 function contextualMatches(text: string): Finding[] {
-  return contextualPatterns.flatMap(({ type, pattern }) => Array.from(text.matchAll(pattern), match => {
+  const assignmentFindings = contextualPatterns.flatMap(({ type, pattern }) => Array.from(text.matchAll(pattern), match => {
     const value = match[1];
     if (!value || match.index === undefined) return undefined;
     const start = match.index + match[0].lastIndexOf(value);
     return { type, start, end: start + value.length, text: value };
   }).filter((match): match is Finding => match !== undefined));
+  const urlFindings: Finding[] = [];
+  const urlPattern = /https?:\/\/[^\s"'<>]+/gi;
+  for (const match of text.matchAll(urlPattern)) {
+    if (match.index === undefined) continue;
+    let parsed: URL;
+    try { parsed = new URL(match[0]); } catch { continue; }
+    if (!/^[a-z0-9-]+\.(?:blob|file|queue|table)\.core\.windows\.net$/i.test(parsed.hostname)) continue;
+    const rawSig = /(?:^|[?&])sig=([^&#]*)/i.exec(parsed.search);
+    const value = rawSig?.[1];
+    if (!value || !/^[A-Za-z0-9%+/_=-]{16,}$/.test(value)) continue;
+    const relative = match[0].indexOf(`sig=${value}`);
+    if (relative < 0) continue;
+    const start = match.index + relative + 4;
+    urlFindings.push({ type: 'token', start, end: start + value.length, text: value });
+  }
+  return [...assignmentFindings, ...urlFindings];
 }
 
 export function scanKnown(text: string) {
@@ -36,7 +53,7 @@ export function scanKnown(text: string) {
   }))), ...contextualMatches(text)];
   const seen = new Set<string>();
   return findings.filter(finding => {
-    const key = `${finding.type}:${finding.start}:${finding.end}`;
+    const key = `${finding.start}:${finding.end}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
