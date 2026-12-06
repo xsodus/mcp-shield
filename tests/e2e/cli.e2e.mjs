@@ -103,6 +103,7 @@ test('wrapper stops if settings become corrupt before a response', async () => {
 });
 
 test('wrapper terminates an upstream that ignores shutdown after a malformed frame', { skip: process.platform === 'win32', timeout: 7000 }, async () => {
+  const testStartedAt = performance.now();
   const marker = join(profile, 'stubborn-pid');
   const child = spawn(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/stubborn-server.mjs', marker], {
     env: { ...process.env, MCP_SHIELD_STATE_DIR: join(profile, 'stubborn-state') },
@@ -123,6 +124,7 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
     fixtureStartTime = observedStartTime;
     child.stdin.write('{invalid synthetic-canary}\n');
     assert.equal(await exit, 1);
+    assert.ok(performance.now() - testStartedAt < 6_000, 'wrapper did not finish cleanup before the synthetic fixture watchdog');
     assert.equal(stdout, '');
     assert.doesNotMatch(stderr, /synthetic-canary/);
     try {
