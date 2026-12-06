@@ -109,7 +109,7 @@ export function inspect(value: unknown, method: unknown, settings: Settings,
 /** Opt-in contextual path. Complete supported fields only; any failure blocks the response. */
 export async function inspectWithOllama(value: unknown, method: unknown, settings: Settings,
   catalog: Map<string, OutputSchema | undefined>, schema?: OutputSchema,
-  runtime: { transport?: OllamaTransport; signal?: AbortSignal; deadlineAt?: number } = {}): Promise<unknown> {
+  runtime: { transport?: OllamaTransport; signal?: AbortSignal; deadlineAt?: number; beforeField?: () => Promise<void> } = {}): Promise<unknown> {
   if (settings.mode !== 'rules+ollama' || !settings.ollama) throw new Error('Ollama mode is not configured');
   const rulesSettings: Settings = { ...settings, mode: 'rules-only', ollama: null };
   const deterministic = inspect(structuredClone(value), method, rulesSettings, catalog, schema);
@@ -118,6 +118,9 @@ export async function inspectWithOllama(value: unknown, method: unknown, setting
   const effectiveSchema = deterministicMessage.result.isError === true ? undefined : schema;
   const fields = collectToolResultFields(deterministicMessage.result, effectiveSchema);
   if (fields.length > 64 || fields.reduce((sum, field) => sum + Buffer.byteLength(field.text, 'utf8'), 0) > 262144) throw new Error('Ollama response exceeds bound');
+  for (const field of fields) {
+    if (field.text.length === 0 || field.text.length > 65536 || Buffer.byteLength(field.text, 'utf8') > 65536) throw new Error('Unsupported Ollama field');
+  }
   const ingressDeadline = runtime.deadlineAt ?? performance.now() + settings.limits.responseDeadlineMs;
   const responseRemaining = ingressDeadline - performance.now();
   if (responseRemaining <= 0) throw new Error('Ollama response deadline expired');
@@ -129,7 +132,7 @@ export async function inspectWithOllama(value: unknown, method: unknown, setting
   if (runtime.signal?.aborted || performance.now() >= ingressDeadline) throw new Error('Ollama response deadline expired');
   const replacements = new Map<string, string>();
   for (const field of fields) {
-    if (field.text.length === 0 || field.text.length > 65536 || Buffer.byteLength(field.text, 'utf8') > 65536) throw new Error('Unsupported Ollama field');
+    await runtime.beforeField?.();
     const remaining = ingressDeadline - performance.now();
     if (remaining <= 0) throw new Error('Ollama response deadline expired');
     const result = await orchestrateOllamaField(settings.ollama.model, field, {

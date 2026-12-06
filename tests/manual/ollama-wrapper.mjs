@@ -17,7 +17,7 @@ try {
   assert.notEqual(rejected.status, 0); const { readFileSync } = await import('node:fs'); assert.equal(readFileSync(join(invalidState, 'settings.json'), 'utf8'), before);
   const child = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state], { stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = ''; child.stdout.setEncoding('utf8'); child.stdout.on('data', (chunk) => { stdout += chunk; });
-  const next = async () => { while (!stdout.includes('\n')) await new Promise((resolve) => setTimeout(resolve, 5)); const line = stdout.slice(0, stdout.indexOf('\n')); stdout = stdout.slice(stdout.indexOf('\n') + 1); return JSON.parse(line); };
+  const next = async () => { const deadline = Date.now() + 3000; while (!stdout.includes('\n')) { if (Date.now() >= deadline) { child.kill('SIGKILL'); throw new Error('wrapper fixture watchdog expired'); } await new Promise((resolve) => setTimeout(resolve, 5)); } const line = stdout.slice(0, stdout.indexOf('\n')); stdout = stdout.slice(stdout.indexOf('\n') + 1); return JSON.parse(line); };
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await next();
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await next();
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
@@ -25,5 +25,21 @@ try {
   assert.equal(output.error, undefined);
   assert.match(JSON.stringify(output), /\[REDACTED\]/);
   assert.doesNotMatch(JSON.stringify(output), /npm_SYNTHETICTOKEN1234567890/);
-  process.stdout.write('PASS: built wrapper used injected readiness/chat transport and released only the source-verified redaction.\n');
+  const modelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--model-only'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let modelStdout = ''; modelChild.stdout.setEncoding('utf8'); modelChild.stdout.on('data', (chunk) => { modelStdout += chunk; });
+  const modelNext = async () => { const deadline = Date.now() + 3000; while (!modelStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('model fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = modelStdout.slice(0, modelStdout.indexOf('\n')); modelStdout = modelStdout.slice(modelStdout.indexOf('\n') + 1); return JSON.parse(line); };
+  modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await modelNext();
+  modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await modelNext();
+  modelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
+  const modelOutput = await modelNext(); modelChild.stdin.end(); await new Promise((resolve) => modelChild.once('exit', resolve));
+  assert.equal(modelOutput.error, undefined, JSON.stringify(modelOutput)); assert.match(JSON.stringify(modelOutput), /\[REDACTED\]/); assert.doesNotMatch(JSON.stringify(modelOutput), /synthetic response/);
+  const cancelChild = spawn(process.execPath, ['tests/fixtures/ollama-wrapper-runner.mjs', state, '--cancel'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let cancelStdout = ''; cancelChild.stdout.setEncoding('utf8'); cancelChild.stdout.on('data', (chunk) => { cancelStdout += chunk; });
+  const cancelNext = async () => { const deadline = Date.now() + 3000; while (!cancelStdout.includes('\n')) { if (Date.now() >= deadline) throw new Error('cancel fixture watchdog expired'); await new Promise((resolve) => setTimeout(resolve, 5)); } const line = cancelStdout.slice(0, cancelStdout.indexOf('\n')); cancelStdout = cancelStdout.slice(cancelStdout.indexOf('\n') + 1); return JSON.parse(line); };
+  cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n'); await cancelNext();
+  cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n'); await cancelNext();
+  cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } }) + '\n');
+  await new Promise((resolve) => setTimeout(resolve, 50)); cancelChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3 } }) + '\n');
+  await new Promise((resolve) => setTimeout(resolve, 100)); assert.equal(cancelStdout, ''); cancelChild.kill('SIGKILL');
+  process.stdout.write('PASS: built wrapper hid deterministic tokens from the model and redacted a model-only synthetic canary.\n');
 } finally { rmSync(profile, { recursive: true, force: true }); }

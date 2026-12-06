@@ -171,8 +171,18 @@ export async function wrap(command: string, args: string[], state = new StateSto
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
           if (entry.settings.mode === 'rules+ollama') {
+            const fresh = await state.readSettings();
+            if (failure || entry.cancelled || entry.controller.signal.aborted || fresh.mode !== entry.settings.mode ||
+                JSON.stringify(fresh.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+                JSON.stringify(fresh.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
             outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), {
               signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs, transport: runtime.ollamaTransport,
+              beforeField: async () => {
+                const current = await state.readSettings();
+                if (failure || entry.cancelled || entry.controller.signal.aborted || current.mode !== entry.settings.mode ||
+                    JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+                    JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
+              },
             });
           } else {
             outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
@@ -191,7 +201,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }, outputReady = true): void => {
         let outgoing = computed.outgoing;
         let nextCatalog = computed.nextCatalog;
-        if (!outputReady || failure || current.mode !== entry.settings.mode ||
+        if (!outputReady || entry.controller.signal.aborted || entry.cancelled || failure || current.mode !== entry.settings.mode ||
             JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
             JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
             frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes) ||
@@ -231,7 +241,6 @@ export async function wrap(command: string, args: string[], state = new StateSto
     terminate();
   });
   await exited;
-  for (const entry of pending.values()) entry.controller.abort();
   if (killTimer) clearTimeout(killTimer);
   // Do not wait for an open client stdin after the child exits.
   process.stdin.pause();
