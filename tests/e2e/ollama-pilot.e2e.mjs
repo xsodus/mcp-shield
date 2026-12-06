@@ -36,3 +36,24 @@ test('pilot completes built STDIO protocol with a canned local readiness/chat da
     assert.equal(report.modes.find((mode) => mode.mode === 'rules+ollama').cases.some((fixture) => fixture.observed === 'raw-release'), false, result.stdout);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
+
+for (const fault of ['malformed', 'missing']) {
+  test(`pilot reports ${fault} daemon replies as incomplete`, { concurrency: false }, async () => {
+    const digest = 'a'.repeat(64);
+    const server = createServer((request, response) => {
+      if (request.url === '/api/tags') { response.end(JSON.stringify({ models: [{ name: 'synthetic-fixture', model: 'synthetic-fixture', digest, details: { format: 'gguf', family: 'synthetic' } }] })); return; }
+      if (request.url !== '/api/chat') { response.statusCode = 404; response.end(); return; }
+      if (fault === 'missing') { response.destroy(); return; }
+      response.end(JSON.stringify({ message: { role: 'assistant', content: '{malformed}' }, done: true }));
+    });
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(11434, '127.0.0.1', resolve); });
+    try {
+      const result = await new Promise((resolve) => { const child = spawn(process.execPath, ['scripts/ollama-pilot.mjs', 'synthetic-fixture', digest, '--local-only'], { stdio: ['ignore', 'pipe', 'pipe'] }); let stdout = ''; let stderr = ''; child.stdout.on('data', (chunk) => { stdout += chunk; }); child.stderr.on('data', (chunk) => { stderr += chunk; }); const timer = setTimeout(() => child.kill('SIGTERM'), 15000); child.on('close', (status, signal) => { clearTimeout(timer); resolve({ status, signal, stdout, stderr }); }); });
+      assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+      const report = JSON.parse(result.stdout);
+      assert.equal(report.status, 'INCOMPLETE', result.stdout);
+      assert.equal(Object.hasOwn(report, 'elapsedMs'), false);
+      assert.equal(report.modes.some((mode) => mode.timings === null), true);
+    } finally { await new Promise((resolve) => server.close(resolve)); }
+  });
+}
