@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import type { OutputSchema } from '../policy/output-schema.js';
-import { inspect } from '../policy/response.js';
+import { inspect, inspectWithOllama } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
+import type { OllamaTransport } from '../inference/ollama.js';
 
 async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   return waitForBackpressure(
@@ -42,7 +43,7 @@ function isResponseFor(value: unknown, id: string | number): boolean {
     Number.isSafeInteger(error.code) && typeof error.message === 'string';
 }
 
-export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
+export async function wrap(command: string, args: string[], state = new StateStore(), runtime: { ollamaTransport?: OllamaTransport } = {}): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
   const initial = await state.readSettings();
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -51,7 +52,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
   let initialized = false;
   let catalog: Map<string, OutputSchema | undefined> | undefined;
   let catalogMode: Settings['mode'] | undefined;
-  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings; cancelled: boolean }>();
+  const pending = new Map<string, { id: string | number; method: string; name?: string; generation: number; eligible: boolean; settings: Settings; cancelled: boolean; controller: AbortController }>();
   let failure: Error | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   const terminate = (): void => {
@@ -106,6 +107,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         if (cancelled !== undefined) {
           if (cancelled.method === 'initialize') throw new Error('Initialization cannot be cancelled');
           cancelled.cancelled = true;
+          cancelled.controller.abort();
           if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
             await new Promise<void>((resolve, reject) => {
               child.stdin.once('drain', resolve);
@@ -129,7 +131,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         const params = 'params' in request ? request.params : null;
         const name = params && typeof params === 'object' && 'name' in params && typeof params.name === 'string' ? params.name : '';
         const eligible = generation === 0 || (catalogMode === settings.mode && catalog?.has(name) === true);
-        pending.set(key, { id, method: request.method, name, generation, eligible, settings, cancelled: false });
+        pending.set(key, { id, method: request.method, name, generation, eligible, settings, cancelled: false, controller: new AbortController() });
       }
       if (!child.stdin.write(Buffer.concat([frame.data, Buffer.from('\n')]))) {
         await new Promise<void>((resolve, reject) => {
@@ -139,7 +141,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
       }
     }
     child.stdin.end();
-  })().catch(() => { failure = new Error('Invalid or oversized client frame.'); terminate(); });
+  })().catch(() => { failure = new Error('Invalid or oversized client frame.'); for (const entry of pending.values()) entry.controller.abort(); terminate(); });
   // A closed pipe can race with client shutdown; consume the error safely.
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
@@ -162,18 +164,30 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const release = (current: Settings, outputReady = true): void => {
+      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         try {
-          if (!outputReady) throw new Error('Output deadline expired');
-          if (failure || current.mode !== entry.settings.mode ||
-              frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
-          outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
-          if (entry.settings.mode === 'rules-only' &&
-              frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
+          if (entry.settings.mode === 'rules+ollama') {
+            const fresh = await state.readSettings();
+            if (failure || entry.cancelled || entry.controller.signal.aborted || entry.generation !== generation || fresh.mode !== entry.settings.mode ||
+                JSON.stringify(fresh.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+                JSON.stringify(fresh.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
+            outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), {
+              signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs, transport: runtime.ollamaTransport,
+              beforeField: async () => {
+                const current = await state.readSettings();
+                if (failure || entry.cancelled || entry.controller.signal.aborted || entry.generation !== generation || current.mode !== entry.settings.mode ||
+                    JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+                    JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
+              },
+            });
+          } else {
+            outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
+          }
+          if (entry.settings.mode !== 'original' && frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
             throw new Error('Response deadline expired');
           }
           if (entry.method === 'tools/list') {
@@ -182,8 +196,21 @@ export async function wrap(command: string, args: string[], state = new StateSto
         } catch {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
+        return { outgoing, nextCatalog };
+      };
+      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }, outputReady = true): void => {
+        let outgoing = computed.outgoing;
+        let nextCatalog = computed.nextCatalog;
+        if (!outputReady || entry.controller.signal.aborted || entry.cancelled || failure || current.mode !== entry.settings.mode ||
+            JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+            JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
+            frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes) ||
+            entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) {
+          outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+          nextCatalog = undefined;
+        }
         let encoded = JSON.stringify(outgoing) + '\n';
-        if (entry.settings.mode === 'rules-only' &&
+        if (entry.settings.mode !== 'original' &&
             frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
@@ -200,15 +227,17 @@ export async function wrap(command: string, args: string[], state = new StateSto
         if (entry.method === 'initialize' && typeof outgoing === 'object' && outgoing !== null && 'result' in outgoing) initialized = true;
         process.stdout.write(encoded);
       };
-      if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
+      const computed = await compute();
+      if (entry.settings.mode === 'original') await state.withSettingsForRelease((current) => release(current, computed));
       else {
         const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
         const outputReady = await waitForStdoutCapacity(deadlineAt);
-        release(await state.readSettings(), outputReady);
+        await state.withSettingsForRelease((current) => release(current, computed, outputReady));
       }
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');
+    for (const entry of pending.values()) entry.controller.abort();
     terminate();
   });
   await exited;

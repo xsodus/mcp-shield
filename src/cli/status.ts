@@ -8,7 +8,7 @@ import {
 type ReadState<T> = { status: 'configured'; value: T } | { status: 'missing' | 'unavailable' | 'invalid' };
 export type SafeStatus = {
   settings: 'configured' | 'missing' | 'unavailable' | 'invalid';
-  policyMode: 'rules-only' | 'original' | 'unavailable';
+  policyMode: 'rules-only' | 'rules+ollama' | 'original' | 'unavailable';
   runtimeActivation: 'not-observed';
   configuredCoverage: 'not-observed';
   observedConnections: 'not-observed';
