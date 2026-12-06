@@ -115,6 +115,11 @@ export class StateStore {
     } finally { await rm(temporary, { force: true }); }
   }
 
+  // Serialize the final Original authorization and stdout write with policy changes.
+  async withSettingsForRelease(release: (current: Settings) => void): Promise<void> {
+    await this.locked('settings', async () => { release(await this.readSettings()); });
+  }
+
   async updateSettings(change: (current: Settings) => Settings): Promise<Settings> {
     return this.locked('settings', async () => {
       const next = settingsSchema.parse(change(await this.readSettings()));

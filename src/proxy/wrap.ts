@@ -74,9 +74,6 @@ export async function wrap(command: string, args: string[], state = new StateSto
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
     for await (const frame of frames(child.stdout, initial.limits.maxFrameBytes)) {
-      // Re-read on every response so a settings file corrupted during a session
-      // fails closed too.
-      const current = await state.readSettings();
       const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
       const upstreamId = value.id;
@@ -85,14 +82,19 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
       pending.delete(key);
-      let outgoing: unknown;
-      try {
-        if (failure || frame.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
-        outgoing = inspect(value, entry.method, entry.settings);
-      } catch {
-        outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
-      }
-      process.stdout.write(JSON.stringify(outgoing) + '\n');
+      const release = (current: Settings): void => {
+        let outgoing: unknown;
+        try {
+          if (failure || current.mode !== entry.settings.mode ||
+              frame.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
+          outgoing = inspect(value, entry.method, entry.settings);
+        } catch {
+          outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+        }
+        process.stdout.write(JSON.stringify(outgoing) + '\n');
+      };
+      if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
+      else release(await state.readSettings());
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');

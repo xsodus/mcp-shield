@@ -150,3 +150,41 @@ test('compiled wrapper routes the same tool result under both policies', async (
     "process.stdin.once('data', () => console.log(JSON.stringify({jsonrpc:'2.0',id:4,result:{content:[{type:'text',text:'SYNTHETIC_SECRET'}],unknown:'canary'}})))"];
   assert.deepEqual(call(malformed), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
 });
+
+for (const initialMode of ['original', 'secrets-only']) {
+  test(`pending ${initialMode} request blocks when policy changes`, async () => {
+    const { defaultSettings } = await import('../../dist/storage/state.js');
+    const state = join(profile, 'pending-' + initialMode);
+    mkdirSync(state);
+    const settingsPath = join(state, 'settings.json');
+    const original = { ...defaultSettings, mode: 'original', originalConfirmed: true };
+    const ready = join(state, 'ready');
+    const release = join(state, 'release');
+    const env = { ...process.env, MCP_SHIELD_STATE_DIR: state };
+    if (initialMode === 'original') writeFileSync(settingsPath, JSON.stringify(original));
+    const cli = 'dist/cli/index.js';
+    const child = spawn(process.execPath, [cli, 'wrap', process.execPath, 'tests/fixtures/delayed-server.mjs', ready, release], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    const closed = new Promise((resolve) => child.once('close', resolve));
+    child.stdin.end('{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"fixture"}}\n');
+    try {
+      const deadline = Date.now() + 5000;
+      while (!existsSync(ready) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.ok(existsSync(ready));
+      if (initialMode === 'original') {
+        const reset = spawnSync(process.execPath, [cli, 'policy', 'use', 'secrets-only'], { env, input: '', timeout: 5000 });
+        assert.equal(reset.status, 0);
+        assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), defaultSettings);
+      } else {
+        writeFileSync(settingsPath, JSON.stringify(original));
+      }
+      writeFileSync(release, 'release');
+      assert.equal(await closed, 0);
+      assert.deepEqual(JSON.parse(stdout), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+      assert.equal(stderr, '');
+    } finally { writeFileSync(release, 'release'); child.kill(); }
+  });
+}

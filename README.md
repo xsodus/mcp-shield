@@ -71,7 +71,7 @@ Choose Original only when you intend to send wrapped MCP responses through unfil
 mcp-shield policy use original
 ```
 
-To resume filtering, switch back to Secrets Only. This requires a model that has passed validation and the detection benchmark.
+To revoke Original immediately, switch back to Secrets Only. This command works without interactive confirmation. Protected responses stay blocked while a qualified detector is unavailable.
 
 ```sh
 mcp-shield policy use secrets-only
