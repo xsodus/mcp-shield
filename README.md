@@ -2,7 +2,7 @@
 
 MCP Shield is a CLI project for protecting credentials in responses from local MCP STDIO servers. It is designed to wrap servers configured in Claude Code, Codex, and Cursor while keeping the client's existing AI provider connection.
 
-**Project status.** The CLI package and development checks are scaffolded; protection and client integration are not implemented. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for progress. Linux x64 with CPU inference is the first validation target.
+**Project status.** The CLI package and development checks are scaffolded; protection and client integration are not implemented. The current `status` command reports only persisted settings and model registry classifications. It does not inspect client configurations, observe connections, verify a model, report runtime activation, or verify production isolation. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for progress. Linux x64 with CPU inference is the first validation target.
 
 The repository includes a Linux x64 package smoke check for the built CLI. It packs the build, installs the tarball into a temporary prefix using the lockfile-pinned dependencies already installed in the workspace, resolves the temporary prefix's `node_modules/.bin/mcp-shield` launcher to the installed package, and invokes that launcher for help and a synthetic STDIO tool call. The fixture call is blocked while no qualified detector is available. This smoke does not claim support or verification on other platforms, and does not verify setup, restore, native model loading, inference quality, or worker isolation. Production confinement is still unverified; no Local LLM performance has been measured. Slack STDIO acceptance is waiting for an approved sandbox channel. HTTP MCP is outside the protected boundary and is not protected.
 
@@ -59,11 +59,11 @@ mcp-shield policy status
 mcp-shield logs --tail 10
 ```
 
-`status` distinguishes wrapped entries in the client configuration from connections the CLI has observed. Check that it lists your server as wrapped and shows an observed connection after a tool call. Coverage can be partial if you wrapped only some entries or use remote MCP servers.
+The current `status` command reads only MCP Shield's persisted settings and model registry. It reports missing or invalid files without showing their contents. Configured policy mode does not mean that protection is active in a running client. Client coverage, observed connections, model validation and readiness, and production isolation are reported as unobserved or unverified because those checks are not implemented.
 
 Continue calling MCP tools through your client. In Secrets Only, a recognized API token can appear as `[REDACTED]` in the result. A detected password or private key blocks the response. MCP Shield checks large responses in chunks and releases a result only after checking the complete response. To try this safely, call a test server that returns a synthetic credential and check the redaction or block event in the metadata-only log.
 
-Use `mcp-shield status --json` or `mcp-shield logs --tail 10 --json` for machine-readable output.
+Use `mcp-shield status --json` for the same allowlisted status projection in JSON. Logs and policy status commands are not implemented yet.
 
 ### Change privacy mode
 

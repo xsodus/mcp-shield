@@ -4,6 +4,7 @@ import { wrap } from '../proxy/wrap.js';
 import { createInterface } from 'node:readline/promises';
 import { StateError, StateStore } from '../storage/state.js';
 import { PREVIEW_ERROR, previewJsonMcpConfigFile } from '../integrations/json-config-preview.js';
+import { renderStatus, readStatus } from './status.js';
 
 const program = new Command();
 program.name('mcp-shield').description('Protect credentials in local MCP server responses').version('0.1.0-alpha.0');
@@ -16,6 +17,18 @@ program.command('preview')
       process.stdout.write(`${JSON.stringify(result)}\n`);
     } catch {
       process.stderr.write(`${PREVIEW_ERROR}.\n`);
+      process.exitCode = 1;
+    }
+  });
+program.command('status')
+  .description('Show safe persisted status; runtime activation and production isolation are not observed')
+  .option('--json', 'Print the status projection as JSON')
+  .action(async (options: { json?: boolean }) => {
+    try {
+      const status = await readStatus();
+      process.stdout.write(`${options.json ? JSON.stringify(status) : renderStatus(status)}\n`);
+    } catch {
+      process.stderr.write('Could not read status safely.\n');
       process.exitCode = 1;
     }
   });
