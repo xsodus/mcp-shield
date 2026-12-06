@@ -17,6 +17,8 @@ node --version
 npm --version
 npm ci
 npm run check:worker-confinement
+preflight_exit=$?
+printf 'Preflight exit code: %s\n' "$preflight_exit"
 ```
 
 Confirm `node --version` reports `v24.x`. The preflight command is expected to
