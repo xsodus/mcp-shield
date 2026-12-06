@@ -17,8 +17,7 @@ async function launch(mode: 'ready-hold' | 'stubborn-hold' | 'exit-early' | 'bad
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
   endpoints.push(endpoint);
-  const child = await startSyntheticFixture(endpoint, mode, spawnChild);
-  children.add(child);
+  const child = await startSyntheticFixture(endpoint, mode, { onChild: owned => children.add(owned), spawnChild });
   return { child, endpoint };
 }
 
@@ -84,7 +83,9 @@ describe('synthetic subprocess lifecycle seam', () => {
       });
       return child as unknown as ChildProcess;
     }) as typeof spawn;
-    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', spawnChild).catch((error: unknown) => error);
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
+      onChild: owned => children.add(owned), spawnChild,
+    }).catch((error: unknown) => error);
     expect(startResult).toBeInstanceOf(Error);
     if (!(startResult instanceof Error)) throw new Error('Expected a sanitized startup failure.');
     expect(startResult.message).toBe('Synthetic worker startup failed safely.');
@@ -93,6 +94,38 @@ describe('synthetic subprocess lifecycle seam', () => {
     expect(startResult.message).not.toContain('raw credential');
     expect(end).not.toHaveBeenCalled();
     expect(child.kill).not.toHaveBeenCalled();
+  });
+
+  it('rejects a credential write callback error and retains ownership through child teardown', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    endpoints.push(endpoint);
+    const stdin = Object.assign(new EventEmitter(), {
+      end: vi.fn((_frame: string, callback: (error?: Error) => void) => {
+        queueMicrotask(() => callback(new Error(`raw credential write diagnostic ${endpoint.token}`)));
+        return stdin;
+      }),
+    });
+    const child = Object.assign(new EventEmitter(), {
+      stdin, stdout: new PassThrough(), kill: vi.fn(() => {
+        queueMicrotask(() => child.emit('close', null, 'SIGTERM'));
+        return true;
+      }),
+    });
+    const spawnChild = (() => {
+      queueMicrotask(() => child.emit('spawn'));
+      return child as unknown as ChildProcess;
+    }) as typeof spawn;
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', {
+      onChild: owned => children.add(owned), spawnChild,
+    }).catch((error: unknown) => error);
+    expect(startResult).toBeInstanceOf(Error);
+    if (!(startResult instanceof Error)) throw new Error('Expected a sanitized handoff failure.');
+    expect(startResult.message).toBe('Synthetic worker startup failed safely.');
+    expect(startResult.message).not.toContain(endpoint.token);
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(children.has(child as unknown as ChildProcess)).toBe(true);
   });
 
   it('uses only the repository-owned fixed fixture entry point and explicit test environment', () => {

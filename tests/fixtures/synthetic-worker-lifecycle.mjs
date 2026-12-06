@@ -29,11 +29,10 @@ export async function stopSyntheticFixture(child) {
   await waitForClose(child, state, 500);
 }
 
-export function startSyntheticFixture(endpoint, mode, spawnChild = spawn) {
+export function startSyntheticFixture(endpoint, mode, { onChild = () => {}, spawnChild = spawn } = {}) {
   return new Promise((resolve, reject) => {
     let child;
     let settled = false;
-    let spawnTimer;
     let cleanupHandoff = () => {};
     try {
       child = spawnChild(process.execPath, [FIXTURE, mode], {
@@ -48,12 +47,7 @@ export function startSyntheticFixture(endpoint, mode, spawnChild = spawn) {
 
     const state = { spawned: false, closed: false, failed: false };
     states.set(child, state);
-    const onLateSpawn = () => {
-      state.spawned = true;
-      void stopSyntheticFixture(child).catch(() => {});
-    };
     const cleanupSpawnWait = () => {
-      clearTimeout(spawnTimer);
       child.removeListener('spawn', onSpawn);
       cleanupHandoff();
     };
@@ -63,12 +57,11 @@ export function startSyntheticFixture(endpoint, mode, spawnChild = spawn) {
       cleanupSpawnWait();
       const finish = () => reject(new Error(START_FAILURE));
       if (!state.spawned) {
-        if (!state.closed) child.once('spawn', onLateSpawn);
         finish();
         return;
       }
       if (state.closed) { finish(); return; }
-      void stopSyntheticFixture(child).then(finish, finish);
+      void stopSyntheticFixture(child).then(finish, () => reject(new Error('Synthetic worker startup and teardown failed safely.')));
     };
     const onError = () => { state.failed = true; fail(); };
     const onClose = () => { state.closed = true; fail(); };
@@ -86,8 +79,9 @@ export function startSyntheticFixture(endpoint, mode, spawnChild = spawn) {
       child.once('error', onHandoffError);
       child.once('close', onHandoffClose);
       try {
-        child.stdin.end(`${JSON.stringify({ token: endpoint.token, socketPath: endpoint.socketPath })}\n`, () => {
+        child.stdin.end(`${JSON.stringify({ token: endpoint.token, socketPath: endpoint.socketPath })}\n`, error => {
           cleanupHandoff();
+          if (error) { state.failed = true; fail(); return; }
           if (!state.failed && !state.closed && !settled) {
             settled = true;
             cleanupSpawnWait();
@@ -102,7 +96,7 @@ export function startSyntheticFixture(endpoint, mode, spawnChild = spawn) {
     child.stdin.on('error', onStdinError);
     child.stdout.on('error', onStdoutError);
     child.once('spawn', onSpawn);
-    spawnTimer = setTimeout(fail, 1_000);
+    onChild(child);
   });
 }
 
@@ -118,6 +112,7 @@ export function waitForSyntheticReady(child, timeoutMs = 1_000) {
       settled = true;
       clearTimeout(timer);
       stdout.removeListener('data', onData);
+      stdout.removeListener('error', onFailure);
       child.removeListener('error', onFailure);
       child.removeListener('close', onFailure);
       stdout.resume();
@@ -135,6 +130,7 @@ export function waitForSyntheticReady(child, timeoutMs = 1_000) {
     };
     const timer = setTimeout(onFailure, timeoutMs);
     stdout.on('data', onData);
+    stdout.once('error', onFailure);
     child.once('error', onFailure);
     child.once('close', onFailure);
   });

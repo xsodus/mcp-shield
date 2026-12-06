@@ -11,8 +11,7 @@ async function run(mode) {
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
   endpoints.add(endpoint);
-  const child = await startSyntheticFixture(endpoint, mode);
-  children.add(child);
+  const child = await startSyntheticFixture(endpoint, mode, { onChild: owned => children.add(owned) });
   return { child, endpoint };
 }
 
