@@ -1,3 +1,4 @@
+import { z } from "zod";
 export type FindingType = 'token' | 'api-key' | 'jwt' | 'password' | 'private-key' | 'credential';
 
 export interface Finding {
@@ -33,7 +34,7 @@ function reconcile(fieldText: string, findings: Finding[]): Finding[] {
   const merged: Finding[] = [];
   for (const current of sorted) {
     const prior = merged.at(-1);
-    if (!prior || current.start > prior.end) {
+    if (!prior || current.start >= prior.end) {
       merged.push({ ...current });
       continue;
     }
@@ -50,9 +51,9 @@ function reconcile(fieldText: string, findings: Finding[]): Finding[] {
 export function applyFindings(
   fields: ReadonlyMap<string, string>,
   windows: FindingWindow[],
-  findings: Finding[],
+  responses: readonly { expectedChunkId: string; raw: unknown }[],
 ): Map<string, string> & { diagnostics: string[] } {
-  if (findings.length > 10000 || windows.length > 10000) invalid();
+  if (responses.length > 10000 || windows.length > 10000) invalid();
   const byId = new Map<string, FindingWindow>();
   for (const window of windows) {
     if (byId.has(window.chunkId)) invalid();
@@ -68,18 +69,33 @@ export function applyFindings(
   }
 
   const grouped = new Map<string, Finding[]>();
-  for (const finding of findings) {
-    const window = byId.get(finding.chunkId);
-    const field = fields.get(finding.path);
-    if (!window || !field || window.path !== finding.path || !allowed.has(finding.type as FindingType) ||
-        !Number.isSafeInteger(finding.start) || !Number.isSafeInteger(finding.end) ||
-        finding.start < window.start || finding.end > window.end || finding.start >= finding.end ||
-        !validOffset(field, finding.start) || !validOffset(field, finding.end) ||
-        field.slice(finding.start, finding.end) !== finding.text) invalid();
-    if (blocking.has(finding.type as FindingType)) throw new Error('Response blocked by credential finding');
-    const list = grouped.get(finding.path) ?? [];
-    list.push(finding);
-    grouped.set(finding.path, list);
+  const invoked = new Set<string>();
+  for (const response of responses) {
+    if (invoked.has(response.expectedChunkId)) invalid();
+    invoked.add(response.expectedChunkId);
+    const window = byId.get(response.expectedChunkId);
+    if (!window) invalid();
+    const envelope = z.strictObject({
+      chunkId: z.string().min(1).max(128),
+      findings: z.array(z.strictObject({
+        path: z.string().min(1).max(1024), start: z.number().int().nonnegative().safe(),
+        end: z.number().int().positive().safe(), type: z.enum(['token', 'api-key', 'jwt', 'password', 'private-key', 'credential']),
+        text: z.string().min(1).max(65536),
+      })).max(10000),
+    }).safeParse(response.raw);
+    if (!envelope.success || envelope.data.chunkId !== response.expectedChunkId) invalid();
+    const findings = envelope.data.findings.map(f => ({ ...f, chunkId: response.expectedChunkId }));
+    for (const finding of findings) {
+      const field = fields.get(finding.path);
+      if (!field || window.path !== finding.path || !allowed.has(finding.type) ||
+          finding.start < window.start || finding.end > window.end || finding.start >= finding.end ||
+          !validOffset(field, finding.start) || !validOffset(field, finding.end) ||
+          field.slice(finding.start, finding.end) !== finding.text) invalid();
+      if (blocking.has(finding.type)) throw new Error('Response blocked by credential finding');
+      const list = grouped.get(finding.path) ?? [];
+      list.push(finding);
+      grouped.set(finding.path, list);
+    }
   }
 
   const result = new Map(fields) as Map<string, string> & { diagnostics: string[] };

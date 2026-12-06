@@ -13,8 +13,11 @@ const bounds = (text: string) => {
 const windowFor = (chunkId: string, path: string, start: number, end: number): FindingWindow => ({
   chunkId, path, start, end, boundaries: bounds(fields.get(path)!.slice(start, end)),
 });
-const finding = (path: string, start: number, end: number, type = 'token'): Finding => ({
+const finding = (path: string, start: number, end: number, type = 'token'): Omit<Finding, 'chunkId'> => ({
   path, start, end, type, text: fields.get(path)!.slice(start, end),
+});
+const response = (chunkId: string, findings: Omit<Finding, 'chunkId'>[], extra = {}) => ({
+  expectedChunkId: chunkId, raw: { chunkId, findings, ...extra },
 });
 
 describe('contextual finding reconciliation', () => {
@@ -29,13 +32,11 @@ describe('contextual finding reconciliation', () => {
     ];
     const other = fields.get('/record/other')!;
     const otherStart = other.indexOf('token');
-    const findings = [
-      { ...finding('/record/note', start, end), chunkId: 'a' },
-      { ...finding('/record/note', start, end), chunkId: 'b' },
-      { ...finding('/record/note', text.indexOf('secret'), text.indexOf('secret') + 6), chunkId: 'b' },
-      { ...finding('/record/other', otherStart, otherStart + 5), chunkId: 'c' },
-    ];
-    const result = applyFindings(fields, windows, findings);
+    const result = applyFindings(fields, windows, [
+      response('a', [finding('/record/note', start, end)]),
+      response('b', [finding('/record/note', start, end), finding('/record/note', text.indexOf('secret'), text.indexOf('secret') + 6)]),
+      response('c', [finding('/record/other', otherStart, otherStart + 5)]),
+    ]);
     expect(result.get('/record/note')).toContain('Mali 🐘 [REDACTED]');
     expect(result.get('/record/other')).toBe('[REDACTED]-SYNTHETIC-secret');
     expect(result.diagnostics).not.toContain('SYNTHETIC');
@@ -54,8 +55,8 @@ describe('contextual finding reconciliation', () => {
       { ...finding(path, text.length, text.length + 1), chunkId: 'valid' },
       { ...finding(path, start + 1, start + 2), chunkId: 'valid' },
       { ...finding(path, token, token + 4), chunkId: 'valid', type: 'unknown' },
-    ]) expect(() => applyFindings(fields, [window], [f])).toThrow();
-    expect(() => applyFindings(fields, [window], [{ ...finding(path, token, token + 4), chunkId: 'valid', path: '/missing' }])).toThrow();
+    ]) expect(() => applyFindings(fields, [window], [response('valid', [f], { chunkId: f.chunkId })])).toThrow();
+    expect(() => applyFindings(fields, [window], [response('valid', [{ ...finding(path, token, token + 4), path: '/missing' }])])).toThrow();
   });
 
   it('accepts UTF-16 character spans within a multi-character token', () => {
@@ -63,9 +64,9 @@ describe('contextual finding reconciliation', () => {
     const text = fields.get(path)!;
     const begin = text.indexOf('token');
     const window = windowFor('whole', path, 0, text.length);
-    const output = applyFindings(fields, [window], [{
-      chunkId: 'whole', path, start: begin + 1, end: begin + 3, text: 'ok', type: 'token',
-    }]);
+    const output = applyFindings(fields, [window], [response('whole', [{
+      path, start: begin + 1, end: begin + 3, text: 'ok', type: 'token',
+    }])]);
     expect(output.get(path)).toContain('t[REDACTED]en');
   });
 
@@ -74,9 +75,9 @@ describe('contextual finding reconciliation', () => {
     const path = '/record/other';
     const map = new Map([[path, text]]);
     const w = { chunkId: 'id', path, start: 0, end: text.length, boundaries: bounds(text) };
-    expect(() => applyFindings(map, [w], [
-      { chunkId: 'id', ...{ path, start: 0, end: 8, text: 'password', type: 'token' } },
-      { chunkId: 'id', ...{ path, start: 0, end: 8, text: 'password', type: 'password' } },
-    ])).toThrow(/block/i);
+    expect(() => applyFindings(map, [w], [response('id', [
+      { path, start: 0, end: 8, text: 'password', type: 'token' },
+      { path, start: 0, end: 8, text: 'password', type: 'password' },
+    ])])).toThrow(/block/i);
   });
 });
