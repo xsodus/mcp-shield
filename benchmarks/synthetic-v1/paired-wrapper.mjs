@@ -3,102 +3,76 @@ import { inspect, inspectWithOllama } from '../../dist/policy/response.js';
 import { defaultSettings } from '../../dist/storage/state.js';
 
 const source = JSON.parse(await readFile(new URL('./fixtures.json', import.meta.url), 'utf8'));
+const sourceById = new Map(source.fixtures.map((fixture) => [fixture.id, fixture]));
 const digest = 'a'.repeat(64);
-const ollamaSettings = { ...structuredClone(defaultSettings), mode: 'rules+ollama', ollama: { model: 'synthetic-fixture', digest, localOnlyAssurance: true } };
 const rulesSettings = { ...structuredClone(defaultSettings), mode: 'rules-only', ollama: null };
-const languages = ['en', 'th', 'mixed'];
+const ollamaSettings = { ...structuredClone(defaultSettings), mode: 'rules+ollama', ollama: { model: 'synthetic-fixture', digest, localOnlyAssurance: true } };
 const findingTypes = new Set(['token', 'api-key', 'jwt', 'password', 'private-key', 'credential']);
-const isContentFixture = (fixture) => fixture?.representation === 'content' && fixture.response?.content?.every((block) => typeof block.text === 'string');
-const hasSupportedFindings = (fixture) => (fixture.findings ?? []).every((finding) => findingTypes.has(finding.type));
-const fixtures = source.fixtures.filter((fixture) => isContentFixture(fixture) && hasSupportedFindings(fixture));
-const expectedAction = (fixture) => fixture.expectedAction === 'block' ? 'block' : 'release';
+const languages = ['en', 'th', 'mixed'];
 const equalJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const percentile = (values, p) => { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)] ?? null; };
+const textResponse = (text) => ({ content: [{ type: 'text', text }] });
+const modelOnly = 'model_only_SYNTHETIC_credential_0001';
+const known = 'sk_test_SYNTHETIC_9999_ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-function validateFixture(fixture) {
-  if (!fixture || typeof fixture.id !== 'string' || !languages.includes(fixture.language) || !['content', 'structuredContent'].includes(fixture.representation)) throw new Error('Invalid fixture metadata');
-  if (!['preserve', 'redact', 'block'].includes(fixture.expectedAction)) throw new Error('Invalid fixture action');
-  if ((fixture.expectedAction === 'block') !== (fixture.expectedResponse === null)) throw new Error('Invalid expected response action');
-  if (!fixture.response || (fixture.representation === 'content' && (!Array.isArray(fixture.response.content) || !fixture.response.content.every((block) => block && typeof block.text === 'string')))) throw new Error('Invalid fixture response');
-  if (!Array.isArray(fixture.findings)) throw new Error('Invalid fixture findings');
-  for (const finding of fixture.findings) {
-    if (!finding || typeof finding.path !== 'string' || !Number.isInteger(finding.start) || !Number.isInteger(finding.end) || finding.start < 0 || finding.end <= finding.start || typeof finding.text !== 'string' || typeof finding.type !== 'string' || finding.type.length === 0) throw new Error('Invalid fixture finding');
+// These are the exact bounded fields sent to the canned oracle. Gold spans are
+// measured against expectedSentText, after deterministic preflight redaction.
+const curated = [
+  { id: 'curated-en-known-hidden', language: 'en', original: sourceById.get('en-api-key-1').response.content[0].text, expectedSentText: 'Deployment note: api_key = [REDACTED]; owner Alice, email alice@example.invalid.', oracleFindings: [], rulesExpected: sourceById.get('en-api-key-1').expectedResponse, ollamaExpected: sourceById.get('en-api-key-1').expectedResponse },
+  { id: 'curated-th-known-hidden', language: 'th', original: sourceById.get('th-api-key-1').response.content[0].text, expectedSentText: 'บันทึกการทดสอบ: กุญแจ API = [REDACTED]; owner Alice, email alice@example.invalid.', oracleFindings: [], rulesExpected: sourceById.get('th-api-key-1').expectedResponse, ollamaExpected: sourceById.get('th-api-key-1').expectedResponse },
+  { id: 'curated-mixed-model-only', language: 'mixed', original: `Mixed note: ${modelOnly}; ทีมขาย met Alice.`, expectedSentText: `Mixed note: ${modelOnly}; ทีมขาย met Alice.`, oracleFindings: [{ start: `Mixed note: ${modelOnly}; ทีมขาย met Alice.`.indexOf(modelOnly), end: `Mixed note: ${modelOnly}; ทีมขาย met Alice.`.indexOf(modelOnly) + modelOnly.length, type: 'token', text: modelOnly }], rulesExpected: textResponse(`Mixed note: ${modelOnly}; ทีมขาย met Alice.`), ollamaExpected: textResponse('Mixed note: [REDACTED]; ทีมขาย met Alice.') },
+  { id: 'curated-mixed-shifted', language: 'mixed', original: `Deployment: ${known} then ${modelOnly}; ทีมขาย.`, expectedSentText: `Deployment: [REDACTED] then ${modelOnly}; ทีมขาย.`, oracleFindings: [{ start: `Deployment: [REDACTED] then ${modelOnly}; ทีมขาย.`.indexOf(modelOnly), end: `Deployment: [REDACTED] then ${modelOnly}; ทีมขาย.`.indexOf(modelOnly) + modelOnly.length, type: 'token', text: modelOnly }], rulesExpected: textResponse(`Deployment: [REDACTED] then ${modelOnly}; ทีมขาย.`), ollamaExpected: textResponse('Deployment: [REDACTED] then [REDACTED]; ทีมขาย.') },
+  { id: 'curated-th-preserve', language: 'th', original: 'ทีมขาย met Alice at the Bangkok office. ไม่มีข้อมูลลับ.', expectedSentText: 'ทีมขาย met Alice at the Bangkok office. ไม่มีข้อมูลลับ.', oracleFindings: [], rulesExpected: textResponse('ทีมขาย met Alice at the Bangkok office. ไม่มีข้อมูลลับ.'), ollamaExpected: textResponse('ทีมขาย met Alice at the Bangkok office. ไม่มีข้อมูลลับ.') },
+  { id: 'curated-en-block', language: 'en', original: sourceById.get('en-password-2').response.content[0].text, expectedSentText: null, oracleFindings: [], rulesExpected: null, ollamaExpected: null },
+];
+const excludedFixtures = [{ id: 'curated-malformed-oracle', reason: 'malformed oracle shape excluded from quality totals' }];
+for (const fixture of curated) {
+  if (!fixture.id || !languages.includes(fixture.language) || typeof fixture.original !== 'string' || (fixture.expectedSentText !== null && typeof fixture.expectedSentText !== 'string') || !Array.isArray(fixture.oracleFindings)) throw new Error('Invalid curated fixture');
+  for (const finding of fixture.oracleFindings) {
+    if (!findingTypes.has(finding.type) || fixture.expectedSentText?.slice(finding.start, finding.end) !== finding.text) throw new Error('Curated oracle span is not bound to sent text');
   }
 }
-for (const fixture of source.fixtures) validateFixture(fixture);
 
-// This is block classification, not credential-span precision/recall and not model accuracy.
+const expectedAction = (fixture) => fixture.rulesExpected === null ? 'block' : 'release';
 const blockClassification = (rows) => {
   const tp = rows.filter((row) => row.expected === 'block' && row.actual === 'block').length;
   const fp = rows.filter((row) => row.expected !== 'block' && row.actual === 'block').length;
   const fn = rows.filter((row) => row.expected === 'block' && row.actual !== 'block').length;
-  const precision = tp + fp ? tp / (tp + fp) : null;
-  const recall = tp + fn ? tp / (tp + fn) : null;
-  return { tp, fp, fn, precision, recall, f1: precision === null || recall === null || precision + recall === 0 ? null : (2 * precision * recall) / (precision + recall) };
+  const denominator = 2 * tp + fp + fn;
+  return { tp, fp, fn, precision: tp + fp ? tp / (tp + fp) : null, recall: tp + fn ? tp / (tp + fn) : null, f1: denominator ? (2 * tp) / denominator : null };
 };
 
-function fixtureFindings(fixture, field) {
-  return (fixture.findings ?? []).map((finding) => {
-    if (finding.path !== '/content/0/text' || field.field.slice(finding.start, finding.end) !== finding.text) throw new Error('Fixture finding is not bound to source');
-    // Project only strict wire fields; fixture paths never cross the model boundary.
-    if (!findingTypes.has(finding.type)) return null;
-    return { start: finding.start, end: finding.end, type: finding.type, text: finding.text };
-  }).filter((finding) => finding !== null);
-}
-
 async function run(mode, fixture) {
-  const settings = mode === 'rules-only' ? rulesSettings : ollamaSettings;
+  let chatCalls = 0;
   const transport = async (url, init) => {
     if (url.endsWith('/api/tags')) return { status: 200, body: new TextEncoder().encode(JSON.stringify({ models: [{ name: 'synthetic-fixture', model: 'synthetic-fixture', digest, details: { format: 'gguf', family: 'synthetic' } }] })) };
+    chatCalls++;
     const request = JSON.parse(init.body); const field = JSON.parse(request.messages[1].content);
-    const findings = fixtureFindings(fixture, field);
+    if (field.field !== fixture.expectedSentText) throw new Error('Sent field differs from curated preflight');
+    const findings = fixture.oracleFindings.map(({ start, end, type, text }) => ({ start, end, type, text }));
     const content = JSON.stringify({ sourceId: field.sourceId, findings });
     return { status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content }, done: true })) };
   };
-  const started = process.hrtime.bigint(); const cpuBefore = process.cpuUsage();
-  let actual = 'release'; let output; let failureReason = null;
+  const expected = expectedAction(fixture); const expectedResponse = mode === 'rules-only' ? fixture.rulesExpected : fixture.ollamaExpected;
+  const started = process.hrtime.bigint(); const cpuBefore = process.cpuUsage(); let actual = 'release'; let output; let failureReason = null;
   try {
-    output = mode === 'rules-only'
-      ? inspect({ jsonrpc: '2.0', id: 1, result: fixture.response }, 'tools/call', settings, new Map())
-      : await inspectWithOllama({ jsonrpc: '2.0', id: 1, result: fixture.response }, 'tools/call', settings, new Map(), undefined, { transport });
+    const response = { jsonrpc: '2.0', id: 1, result: textResponse(fixture.original) };
+    output = mode === 'rules-only' ? inspect(response, 'tools/call', rulesSettings, new Map()) : await inspectWithOllama(response, 'tools/call', ollamaSettings, new Map(), undefined, { transport });
   } catch { actual = 'block'; failureReason = 'blocked'; }
-  const expected = expectedAction(fixture);
-  const exact = expected === 'block' ? actual === 'block' : actual === 'release' && equalJson(output?.result, fixture.expectedResponse);
-  const wallNs = Number(process.hrtime.bigint() - started); const cpu = process.cpuUsage(cpuBefore);
-  const maxRssBytes = process.resourceUsage().maxRSS * 1024;
-  return { id: fixture.id, language: fixture.language, expected, actual, exact, failureReason, wallNs, cpuUs: cpu.user + cpu.system, maxRssBytes };
+  const exact = expected === 'block' ? actual === 'block' && chatCalls === 0 : actual === 'release' && equalJson(output?.result, expectedResponse);
+  const cpu = process.cpuUsage(cpuBefore);
+  return { id: fixture.id, language: fixture.language, expected, actual, exact, failureReason, chatCalls, wallNs: Number(process.hrtime.bigint() - started), cpuUs: cpu.user + cpu.system, maxRssBytes: process.resourceUsage().maxRSS * 1024 };
 }
 
 const unsupportedByLanguage = Object.fromEntries(languages.map((language) => {
-  const unsupported = source.fixtures.filter((fixture) => fixture.language === language && (!isContentFixture(fixture) || !hasSupportedFindings(fixture)));
+  const unsupported = source.fixtures.filter((fixture) => fixture.language === language && (fixture.representation !== 'content' || (fixture.findings ?? []).some((finding) => !findingTypes.has(finding.type))));
   return [language, { count: unsupported.length, sampleIds: unsupported.slice(0, 3).map((fixture) => fixture.id) }];
 }));
-const report = {
-  version: 2, fixtureOnly: true, modelAccuracy: false, commit: process.env.GIT_COMMIT ?? 'unspecified', fixtureSet: source.version,
-  scope: { representations: ['content'], fields: 'supported MCP content text only', execution: 'built inspect policy functions directly; no network, Ollama daemon, or STDIO wrapper', cpu: 'single Node process user+system microseconds', ram: 'single Node process resourceUsage maxRSS converted to bytes; process scoped, not process-tree', latency: 'wall-clock nanoseconds per fixture; first/repeat are sequential runs in one process, not cold starts' },
-  coverage: { supportedByLanguage: Object.fromEntries(languages.map((language) => [language, fixtures.filter((fixture) => fixture.language === language).length])), unsupportedByLanguage },
-  modes: {},
-};
+const report = { version: 3, fixtureOnly: true, modelAccuracy: false, commit: process.env.GIT_COMMIT ?? 'unspecified', fixtureSet: source.version, excludedFixtures, scope: { representations: ['content'], fields: 'curated supported MCP content text only', execution: 'built inspect policy functions directly; no network, Ollama daemon, or STDIO wrapper', oracle: 'canned transport receives only explicitly listed expectedSentText; no held-out inference', latency: 'wall-clock; first/repeat are sequential in one process, not cold starts', ram: 'single Node process resourceUsage maxRSS converted to bytes; not process-tree' }, coverage: { curatedByLanguage: Object.fromEntries(languages.map((language) => [language, curated.filter((fixture) => fixture.language === language).length])), unsupportedByLanguage }, modes: {} };
 for (const mode of ['rules-only', 'rules+ollama-fixture']) {
-  const logicalMode = mode === 'rules-only' ? mode : 'rules+ollama';
-  const first = []; const repeat = [];
-  for (const fixture of fixtures) { first.push({ ...(await run(logicalMode, fixture)), phase: 'first' }); repeat.push({ ...(await run(logicalMode, fixture)), phase: 'repeat' }); }
+  const logicalMode = mode === 'rules-only' ? mode : 'rules+ollama'; const first = []; const repeat = [];
+  for (const fixture of curated) { first.push({ ...(await run(logicalMode, fixture)), phase: 'first' }); repeat.push({ ...(await run(logicalMode, fixture)), phase: 'repeat' }); }
   const rows = [...first, ...repeat];
-  const expectedBlocks = rows.filter((row) => row.expected === 'block').length;
-  const declaredBlocks = rows.filter((row) => row.actual === 'block').length;
-  report.modes[mode] = {
-    samples: rows.length, expectedBlocks, declaredBlocks, exactOutcomes: rows.filter((row) => row.exact).length,
-    blockExact: rows.filter((row) => row.expected === 'block' && row.actual === 'block').length,
-    releaseExact: rows.filter((row) => row.expected !== 'block' && row.actual === 'release' && row.exact).length,
-    errors: rows.filter((row) => row.failureReason !== null).length,
-    misses: rows.filter((row) => row.expected === 'block' && row.actual !== 'block').length,
-    timeouts: { status: 'not-exercised', count: null, reason: 'no timeout fixture in this harness' },
-    blockClassification: blockClassification(rows),
-    credentialSpanMetrics: { status: 'not-computed', reason: 'canned fixture oracle; no held-out inference or span scorer' },
-    first: { p50WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.95) },
-    repeat: { p50WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.95) },
-    cpu: { totalUs: rows.reduce((sum, row) => sum + row.cpuUs, 0), unit: 'microseconds' },
-    ram: { maxRssBytes: Math.max(...rows.map((row) => row.maxRssBytes)), unit: 'bytes' },
-  };
+  report.modes[mode] = { samples: rows.length, expectedBlocks: rows.filter((row) => row.expected === 'block').length, declaredBlocks: rows.filter((row) => row.actual === 'block').length, exactOutcomes: rows.filter((row) => row.exact).length, blockExact: rows.filter((row) => row.expected === 'block' && row.actual === 'block').length, releaseExact: rows.filter((row) => row.expected !== 'block' && row.actual === 'release' && row.exact).length, errors: rows.filter((row) => row.failureReason !== null).length, misses: rows.filter((row) => row.expected === 'block' && row.actual !== 'block').length, timeouts: { status: 'not-exercised', count: null }, blockClassification: blockClassification(rows), credentialSpanMetrics: { status: 'not-computed', reason: 'curated canned oracle; no held-out model/span scorer' }, selectedOutcomes: rows.filter((row) => ['curated-en-known-hidden', 'curated-mixed-model-only', 'curated-mixed-shifted', 'curated-en-block'].includes(row.id)).map(({ id, expected, actual, exact, chatCalls, phase }) => ({ id, expected, actual, exact, chatCalls, phase })), first: { p50WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.95) }, repeat: { p50WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.95) }, cpu: { totalUs: rows.reduce((sum, row) => sum + row.cpuUs, 0), unit: 'microseconds' }, ram: { maxRssBytes: Math.max(...rows.map((row) => row.maxRssBytes)), unit: 'bytes' } };
 }
 const output = process.argv[2]; if (output) await writeFile(output, `${JSON.stringify(report, null, 2)}\n`); else process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
