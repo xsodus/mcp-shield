@@ -22,12 +22,13 @@ const resultSchema = z.strictObject({
 export function collectToolResultFields(value: unknown, schema?: OutputSchema): SourceField[] {
   const result = resultSchema.parse(value);
   if (result.structuredContent !== undefined && !schema) throw new Error('Unbound structured result');
+  if (schema && result.structuredContent === undefined) throw new Error('Missing structured result');
 
   const fields: SourceField[] = result.content.map((block, index) => ({
     path: `/content/${index}/text`,
     text: block.text,
   }));
-  if (schema && result.structuredContent !== undefined) {
+  if (schema) {
     mapStructured(schema, result.structuredContent, '/structuredContent', (text, path) => {
       fields.push({ path, text });
       return text;

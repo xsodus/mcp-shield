@@ -81,4 +81,11 @@ describe('supported tool result source mapping', () => {
     expect(calls).toEqual(['/content/0/text', '/structuredContent/a~1b~0c']);
     expect(result).toEqual({ content: [{ type: 'text', text: 'repeat!' }], structuredContent: { 'a/b~c': 'repeat!' } });
   });
+
+  it('requires structured content when a successful result is bound to an output schema', () => {
+    const schema = compileSchema(object({ field: string }), () => {});
+    expect(() => collectToolResultFields({ content: [{ type: 'text', text: 'safe' }] }, schema)).toThrow();
+    expect(mapToolResultFields({ isError: true, content: [{ type: 'text', text: 'safe error' }] }, undefined,
+      text => text)).toEqual({ isError: true, content: [{ type: 'text', text: 'safe error' }] });
+  });
 });
