@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,17 +9,29 @@ const fixture = fileURLToPath(new URL('./fixtures/synthetic-worker-child.mjs', i
 const children = new Set<ChildProcess>();
 const endpoints: Awaited<ReturnType<typeof listenPrivateWorkerEndpoint>>[] = [];
 
-async function stop(child: ChildProcess): Promise<void> {
+async function waitForExit(child: ChildProcess, timeoutMs = 500): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>((resolve, reject) => {
+    const onExit = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { child.removeListener('exit', onExit); reject(new Error('worker exit timeout')); }, timeoutMs);
+    child.once('exit', onExit);
+  });
+}
+
+async function stop(child: ChildProcess): Promise<'SIGTERM' | 'SIGKILL' | 'already-exited'> {
+  if (child.exitCode !== null || child.signalCode !== null) return 'already-exited';
   child.kill('SIGTERM');
-  await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 500))]);
-  if (child.exitCode === null && child.signalCode === null) {
+  try {
+    await waitForExit(child);
+    return 'SIGTERM';
+  } catch {
     child.kill('SIGKILL');
-    await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 500))]);
+    await waitForExit(child);
+    return 'SIGKILL';
   }
 }
 
-async function launch(mode: 'ready-hold' | 'exit-early' | 'bad-credential') {
+async function launch(mode: 'ready-hold' | 'stubborn-hold' | 'exit-early' | 'bad-credential') {
   const endpoint = await listenPrivateWorkerEndpoint((request: WorkerRequest) => Promise.resolve({
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
@@ -63,8 +74,10 @@ describe('synthetic subprocess lifecycle seam', () => {
     expect(child.spawnargs).toEqual([process.execPath, fixture, 'ready-hold']);
     expect(child.spawnargs.join(' ')).not.toContain(endpoint.token);
     expect(child.spawnargs.join(' ')).not.toContain(endpoint.socketPath);
-    child.kill('SIGTERM');
-    await once(child, 'exit');
+    expect(child.exitCode).toBeNull();
+    expect(child.signalCode).toBeNull();
+    expect(await stop(child)).toBe('SIGTERM');
+    expect(child.exitCode).toBe(0);
     children.delete(child);
     await endpoint.close();
     endpoints.splice(endpoints.indexOf(endpoint), 1);
@@ -76,6 +89,13 @@ describe('synthetic subprocess lifecycle seam', () => {
     await expect(boundedReady(early.child)).rejects.toThrow('fixture exited 17');
     const invalid = await launch('bad-credential');
     await expect(boundedReady(invalid.child)).rejects.toThrow('fixture exited');
+  });
+
+  it('escalates to SIGKILL and confirms exit when the child ignores SIGTERM', async () => {
+    const { child } = await launch('stubborn-hold');
+    await boundedReady(child);
+    expect(await stop(child)).toBe('SIGKILL');
+    expect(child.signalCode).toBe('SIGKILL');
   });
 
   it('uses only the repository-owned fixed fixture entry point and explicit test environment', () => {

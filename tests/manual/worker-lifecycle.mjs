@@ -10,12 +10,19 @@ const endpoints = new Set();
 
 async function stop(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  const waitForExit = () => new Promise((resolve, reject) => {
+    if (child.exitCode !== null || child.signalCode !== null) { resolve(); return; }
+    const onExit = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { child.removeListener('exit', onExit); reject(new Error('worker exit timeout')); }, 500);
+    child.once('exit', onExit);
+  });
   child.kill('SIGTERM');
-  await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 500))]);
-  if (child.exitCode === null && child.signalCode === null) {
+  try { await waitForExit(); }
+  catch {
     child.kill('SIGKILL');
-    await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 500))]);
+    await waitForExit();
   }
+  if (child.exitCode === null && child.signalCode === null) throw new Error('worker exit was not confirmed');
 }
 
 async function run(mode) {
@@ -57,6 +64,12 @@ try {
   const failed = await run('exit-early');
   await assert.rejects(ready(failed.child), /fixture exited 17/);
   console.log('PASS: startup exit before readiness was detected');
+
+  const stubborn = await run('stubborn-hold');
+  await ready(stubborn.child);
+  await stop(stubborn.child);
+  assert.equal(stubborn.child.signalCode, 'SIGKILL');
+  console.log('PASS: SIGTERM-resistant child was killed and exit was confirmed within the bounded cleanup budget');
 
   const unauthorized = await run('bad-credential');
   await assert.rejects(ready(unauthorized.child), /fixture exited/);

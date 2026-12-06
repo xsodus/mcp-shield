@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createConnection } from 'node:net';
 
 const mode = process.argv[2];
-if (!['ready-hold', 'exit-early', 'bad-credential'].includes(mode)) process.exit(2);
+if (!['ready-hold', 'stubborn-hold', 'exit-early', 'bad-credential'].includes(mode)) process.exit(2);
 if (mode === 'exit-early') process.exit(17);
 
 let input = '';
@@ -24,6 +24,9 @@ process.stdin.on('data', chunk => {
       try {
         const parsed = JSON.parse(response.slice(0, response.indexOf('\n')));
         if (parsed.id !== id || parsed.ok !== true || parsed.status !== 'ready') process.exit(4);
+        const hold = setInterval(() => {}, 60_000);
+        if (mode === 'ready-hold') process.once('SIGTERM', () => { clearInterval(hold); process.exit(0); });
+        if (mode === 'stubborn-hold') process.on('SIGTERM', () => {});
         process.stdout.write('READY\n');
       } catch { process.exit(5); }
       socket.end();
