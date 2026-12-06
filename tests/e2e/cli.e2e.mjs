@@ -124,7 +124,6 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
     fixtureStartTime = observedStartTime;
     child.stdin.write('{invalid synthetic-canary}\n');
     assert.equal(await exit, 1);
-    assert.ok(performance.now() - testStartedAt < 6_000, 'wrapper did not finish cleanup before the synthetic fixture watchdog');
     assert.equal(stdout, '');
     assert.doesNotMatch(stderr, /synthetic-canary/);
     try {
@@ -137,6 +136,7 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
       if (error instanceof Error) error.message += ` (fixture cleanup identity: ${identity})`;
       throw error;
     }
+    assert.ok(performance.now() - testStartedAt < 6_000, 'wrapper did not finish cleanup before the synthetic fixture watchdog');
   } finally {
     child.kill('SIGKILL');
   }
