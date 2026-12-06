@@ -37,6 +37,8 @@ export type OllamaReadinessOptions = OllamaOptions & {
 
 function refused(reason: OllamaReadinessReason): OllamaReadiness { return { ok: false, reason }; }
 function canonicalDigest(value: string): string { return value.startsWith('sha256:') ? value.slice('sha256:'.length) : value; }
+export function isValidOllamaModelSelector(value: string): boolean { return value.length <= 128 && modelName.test(value) && !cloudName.test(value); }
+export function isValidOllamaDigest(value: string): boolean { return digest.test(value); }
 
 /**
  * Probe only the fixed local /api/tags inventory. This does not pull, load, or infer,
@@ -48,9 +50,9 @@ export async function checkOllamaReadiness(options: OllamaReadinessOptions): Pro
   const localOnlyAssurance = options.localOnlyAssurance;
   const probeOptions = { ...options };
   if (localOnlyAssurance !== true) return refused('operator-assurance-required');
-  if (!modelName.test(modelSelector) || modelSelector.length > 128) return refused('invalid-model');
+  if (modelSelector.length > 128 || !modelName.test(modelSelector)) return refused('invalid-model');
   if (cloudName.test(modelSelector)) return refused('cloud-model-rejected');
-  if (!digest.test(expectedDigest)) return refused('invalid-digest');
+  if (!isValidOllamaDigest(expectedDigest)) return refused('invalid-digest');
 
   let body: Uint8Array;
   try { body = await requestTagsBody(probeOptions); } catch { return refused('probe-failed'); }

@@ -114,30 +114,42 @@ export async function inspectWithOllama(value: unknown, method: unknown, setting
   const rulesSettings: Settings = { ...settings, mode: 'rules-only', ollama: null };
   const deterministic = inspect(structuredClone(value), method, rulesSettings, catalog, schema);
   if (method !== 'tools/call') return deterministic;
-  const responseRemaining = runtime.deadlineAt === undefined ? settings.limits.responseDeadlineMs : runtime.deadlineAt - performance.now();
+  const deterministicMessage = response.parse(deterministic);
+  const effectiveSchema = deterministicMessage.result.isError === true ? undefined : schema;
+  const fields = collectToolResultFields(deterministicMessage.result, effectiveSchema);
+  if (fields.length > 64 || fields.reduce((sum, field) => sum + Buffer.byteLength(field.text, 'utf8'), 0) > 262144) throw new Error('Ollama response exceeds bound');
+  const ingressDeadline = runtime.deadlineAt ?? performance.now() + settings.limits.responseDeadlineMs;
+  const responseRemaining = ingressDeadline - performance.now();
   if (responseRemaining <= 0) throw new Error('Ollama response deadline expired');
   const readiness = await checkOllamaReadiness({ model: settings.ollama.model, expectedDigest: settings.ollama.digest,
     localOnlyAssurance: settings.ollama.localOnlyAssurance, allowedModel: settings.ollama.model,
-    timeoutMs: Math.min(responseRemaining, 5000), maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
+    timeoutMs: Math.max(1, Math.floor(Math.min(responseRemaining, 5000))), maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
     transport: runtime.transport, signal: runtime.signal });
   if (!readiness.ok) throw new Error('Ollama readiness refused');
-  const deterministicMessage = response.parse(deterministic);
-  const fields = collectToolResultFields(deterministicMessage.result, schema);
-  if (fields.length > 64 || fields.reduce((sum, field) => sum + field.text.length, 0) > 262144) throw new Error('Ollama response exceeds bound');
+  if (runtime.signal?.aborted || performance.now() >= ingressDeadline) throw new Error('Ollama response deadline expired');
   const replacements = new Map<string, string>();
   for (const field of fields) {
-    if (field.text.length === 0 || field.text.length > 65536) throw new Error('Unsupported Ollama field');
-    const remaining = runtime.deadlineAt === undefined ? settings.limits.responseDeadlineMs : runtime.deadlineAt - performance.now();
+    if (field.text.length === 0 || field.text.length > 65536 || Buffer.byteLength(field.text, 'utf8') > 65536) throw new Error('Unsupported Ollama field');
+    const remaining = ingressDeadline - performance.now();
     if (remaining <= 0) throw new Error('Ollama response deadline expired');
     const result = await orchestrateOllamaField(settings.ollama.model, field, {
-      allowedModel: settings.ollama.model, timeoutMs: Math.min(remaining, 10000),
+      allowedModel: settings.ollama.model, timeoutMs: Math.max(1, Math.floor(Math.min(remaining, 10000))),
       maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536,
       transport: runtime.transport, signal: runtime.signal,
     });
+    if (runtime.signal?.aborted || performance.now() >= ingressDeadline) throw new Error('Ollama response deadline expired');
     const safe = result.get(field.path);
     if (safe === undefined) throw new Error('Ollama field was not verified');
     replacements.set(field.path, safe);
   }
+  if (runtime.signal?.aborted || performance.now() >= ingressDeadline) throw new Error('Ollama response deadline expired');
   const parsed = response.parse(value);
-  return { ...parsed, result: mapToolResultFields(parsed.result, schema, (text, path) => replacements.get(path) ?? text) };
+  const finalResult = mapToolResultFields(parsed.result, effectiveSchema, (text, path) => {
+    const replacement = replacements.get(path);
+    if (replacement === undefined) throw new Error('Ollama field was not verified');
+    return replacement;
+  });
+  const finalMessage = response.parse({ ...parsed, result: finalResult });
+  collectToolResultFields(finalMessage.result, effectiveSchema);
+  return finalMessage;
 }

@@ -140,7 +140,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
       }
     }
     child.stdin.end();
-  })().catch(() => { failure = new Error('Invalid or oversized client frame.'); terminate(); });
+  })().catch(() => { failure = new Error('Invalid or oversized client frame.'); for (const entry of pending.values()) entry.controller.abort(); terminate(); });
   // A closed pipe can race with client shutdown; consume the error safely.
   child.stdin.on('error', () => { terminate(); });
   const output = (async () => {
@@ -170,6 +170,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           if (!outputReady) throw new Error('Output deadline expired');
           if (failure || current.mode !== entry.settings.mode ||
               JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+              JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
               frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
@@ -212,14 +213,16 @@ export async function wrap(command: string, args: string[], state = new StateSto
       else {
         const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
         const outputReady = await waitForStdoutCapacity(deadlineAt);
-        await release(await state.readSettings(), outputReady);
+        await state.withSettingsForRelease((current) => release(current, outputReady));
       }
     }
   })().catch((error: unknown) => {
     failure = error instanceof StateError ? error : new Error('Upstream response could not be safely processed.');
+    for (const entry of pending.values()) entry.controller.abort();
     terminate();
   });
   await exited;
+  for (const entry of pending.values()) entry.controller.abort();
   if (killTimer) clearTimeout(killTimer);
   // Do not wait for an open client stdin after the child exits.
   process.stdin.pause();
