@@ -172,14 +172,14 @@ export async function wrap(command: string, args: string[], state = new StateSto
           const discovered = new Map<string, OutputSchema | undefined>();
           if (entry.settings.mode === 'rules+ollama') {
             const fresh = await state.readSettings();
-            if (failure || entry.cancelled || entry.controller.signal.aborted || fresh.mode !== entry.settings.mode ||
+            if (failure || entry.cancelled || entry.controller.signal.aborted || entry.generation !== generation || fresh.mode !== entry.settings.mode ||
                 JSON.stringify(fresh.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
                 JSON.stringify(fresh.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
             outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), {
               signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs, transport: runtime.ollamaTransport,
               beforeField: async () => {
                 const current = await state.readSettings();
-                if (failure || entry.cancelled || entry.controller.signal.aborted || current.mode !== entry.settings.mode ||
+                if (failure || entry.cancelled || entry.controller.signal.aborted || entry.generation !== generation || current.mode !== entry.settings.mode ||
                     JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
                     JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits)) throw new Error('Stale policy');
               },
