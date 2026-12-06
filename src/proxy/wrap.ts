@@ -148,15 +148,16 @@ export async function wrap(command: string, args: string[], state = new StateSto
     for await (const frame of acceptedFrames(child.stdout, initial.limits.maxFrameBytes)) {
       const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.data));
       if (typeof value !== 'object' || value === null || !('id' in value)) throw new Error('Uncorrelated upstream frame');
+      if ('method' in value) throw new Error('Unexpected upstream request or notification');
       const upstreamId = value.id;
       if (typeof upstreamId !== 'string' && typeof upstreamId !== 'number') throw new Error('Invalid request ID');
       const key = JSON.stringify(upstreamId);
       const entry = pending.get(key);
       if (entry === undefined) throw new Error('Uncorrelated upstream ID');
-      if (!isResponseFor(value, entry.id)) throw new Error('Invalid upstream response envelope');
+      const responseEnvelopeValid = isResponseFor(value, entry.id);
       // A cancellation request does not prove that the upstream stopped. Keep
       // the ID pending until its frame arrives, then discard the late payload.
-      if (entry.cancelled) { pending.delete(key); continue; }
+      if (entry.cancelled && responseEnvelopeValid) { pending.delete(key); continue; }
       const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
@@ -185,7 +186,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           encoded = JSON.stringify(outgoing) + '\n';
         }
         if (pending.get(key) !== entry) return;
-        if (entry.cancelled) { pending.delete(key); return; }
+        if (entry.cancelled && responseEnvelopeValid) { pending.delete(key); return; }
         pending.delete(key);
         if (nextCatalog) {
           catalog = nextCatalog;

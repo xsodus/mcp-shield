@@ -60,6 +60,39 @@ try {
   await rm(state, { recursive: true, force: true });
 }
 
+const invalidState = await mkdtemp(join(tmpdir(), 'shield-invalid-response-'));
+const invalidMarker = join(invalidState, 'invalid-response');
+const invalid = spawn(process.execPath, [
+  '--import', './tests/fixtures/install-detector.mjs', 'dist/cli/index.js', 'wrap', process.execPath,
+  'tests/fixtures/cancellation-server.mjs', invalidMarker, 'invalid-correlated',
+], { env: { ...process.env, MCP_SHIELD_STATE_DIR: invalidState }, stdio: ['pipe', 'pipe', 'pipe'] });
+const waitForInvalidClose = observeClose(invalid);
+const invalidLines = createInterface({ input: invalid.stdout })[Symbol.asyncIterator]();
+let invalidStderr = '';
+invalid.stderr.setEncoding('utf8').on('data', chunk => { invalidStderr += chunk; });
+try {
+  invalid.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 101, method: 'tools/call', params: { name: 'malformed' } })}\n`);
+  invalid.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 202, method: 'tools/call', params: { name: 'unrelated' } })}\n`);
+  const blocked = await Promise.race([
+    invalidLines.next(), new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for correlated error')), 1500)),
+  ]);
+  assert.equal(blocked.done, false);
+  assert.deepEqual(JSON.parse(blocked.value), { jsonrpc: '2.0', id: 101, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+  const unrelated = await Promise.race([
+    invalidLines.next(), new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for unrelated response after malformed frame')), 1500)),
+  ]);
+  assert.equal(unrelated.done, false);
+  assert.deepEqual(JSON.parse(unrelated.value), { jsonrpc: '2.0', id: 202, result: { content: [{ type: 'text', text: 'Mali Example unrelated success' }] } });
+  await waitForFile(`${invalidMarker}.response-written`, 'unsupported correlated upstream response write');
+  invalid.stdin.end();
+  assert.deepEqual(await waitForInvalidClose(), { code: 0, signal: null });
+  assert.equal((await invalidLines.next()).done, true, 'unexpected output after the unrelated response');
+  assert.equal(invalidStderr, '');
+} finally {
+  if (invalid.exitCode === null) invalid.kill('SIGKILL');
+  await rm(invalidState, { recursive: true, force: true });
+}
+
 const raceState = await mkdtemp(join(tmpdir(), 'shield-cancel-race-'));
 const raceCancel = join(raceState, 'cancel-forwarded');
 const releaseEntered = join(raceState, 'release-entered');
@@ -118,4 +151,4 @@ try {
   await rm(malformedState, { recursive: true, force: true });
 }
 
-process.stdout.write('PASS: built CLI suppressed the late cancelled payload; deterministic release-race and malformed correlated upstream-frame checks passed.\n');
+process.stdout.write('PASS: built CLI suppressed late cancellation payloads, returned a generic error for a malformed correlated response while preserving an unrelated request, and passed release-race and malformed request checks.\n');

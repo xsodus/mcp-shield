@@ -12,6 +12,13 @@ function emit(frame, afterWrite) {
 function sendResponses() {
   if (finished || !first || !second) return;
   finished = true;
+  if (scenario === 'invalid-correlated') {
+    emit({ jsonrpc: '2.0', id: first.id, result: { content: [{ type: 'text', text: 'SYNTHETIC_SECRET unsupported envelope' }] }, unexpected: 'synthetic private detail' }, () => {
+      writeFile(`${cancellationMarker}.response-written`, String(first.id)).catch(() => {});
+      emit({ jsonrpc: '2.0', id: second.id, result: { content: [{ type: 'text', text: 'Mali Example unrelated success' }] } });
+    });
+    return;
+  }
   if (scenario === 'server-request') {
     emit({ jsonrpc: '2.0', id: first.id, method: 'sampling/createMessage', params: { messages: [] } });
     return;
@@ -31,5 +38,5 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (message.method !== 'tools/call') continue;
   if (message.id === 101) first = message;
   else if (message.id === 202) second = message;
-  if (scenario === 'race') sendResponses();
+  if (scenario === 'race' || scenario === 'invalid-correlated') sendResponses();
 }
