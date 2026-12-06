@@ -22,7 +22,8 @@
     "manual:p03": "node tests/manual/p03-policy-acceptance.mjs",
     "manual:status": "node tests/manual/status.mjs",
     "manual:config-preview": "node tests/manual/config-preview.mjs",
-    "check:worker-confinement": "node scripts/worker-confinement-preflight.mjs"
+    "check:worker-confinement": "node scripts/worker-confinement-preflight.mjs",
+    "check:benchmark-evidence": "node benchmarks/synthetic-v1/evidence-contract.mjs benchmarks/synthetic-v1/evidence.sample.json"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

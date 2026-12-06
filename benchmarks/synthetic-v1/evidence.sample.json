@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "label": "synthetic",
+  "commit": "0000000000000000000000000000000000000000",
+  "fixtureSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "status": "EXAMPLE ONLY — synthetic placeholder; contains no measurements and is not qualification evidence",
+  "host": {},
+  "model": {},
+  "confinement": { "status": "not-run", "evidenceRef": null },
+  "accuracy": {},
+  "performance": [],
+  "boundaryAcceptance": { "stdio": "not-run", "http": "unsupported-unprotected" }
+}

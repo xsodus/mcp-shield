@@ -11,3 +11,33 @@ Regenerate with `node benchmarks/synthetic-v1/generate.mjs`. Validate suite stru
 `report.mjs` aggregates a bounded JSON document of synthetic measurement observations; it does not run a model or infer performance. It opens one descriptor (nonblocking where supported), checks that descriptor is a regular file, and reads at most 10,000,001 bytes before rejecting an oversized document. See `measurements.sample.json` for the schema. Each successful row is one measured operation with monotonic `wallNs`, single-process `cpuUserUs` and `cpuSystemUs`, and single-process `peakRssBytes` (or `null` when unavailable). Size is input bytes. Rows must be labeled `synthetic`; phases are `cold` or `warm`; errors and timeouts carry no timing values and are counted separately. The report gives successful sample counts and nearest-rank p50/p95 per size and phase. CPU utilization is CPU microseconds divided by wall microseconds, expressed as a percentage where 100% is one logical CPU. Peak RSS is process scoped, not process-tree RSS. This report makes no Slack, local LLM, model, or production performance claim.
 
 Run the checked-in math fixture with `node benchmarks/synthetic-v1/report.mjs benchmarks/synthetic-v1/measurements.sample.json`.
+
+## Partial Q02 evidence schema check
+
+`evidence-contract.mjs` checks whether a proposed Q02 evidence record contains
+`evidence-contract.mjs` performs a bounded schema check only. It reads at most
+1,000,001 bytes from one no-follow, nonblocking regular-file descriptor, requires
+UTF-8 JSON, and emits fixed diagnostics without echoing input. Version 1 requires
+Linux x64 host metadata, explicit commit/model/fixture SHA-256 strings, separate
+deterministic-only, combined-output, and contextual-only score groups, integer
+per-language and cross-boundary TP/FP/FN/sample counts, clean/schema counts, and
+1k/12k/50k summaries. Summaries require at least 20 successful requests, integer
+cold-start sample counts, P50/P95 latency and CPU time, peak RAM, and CPU average
+and peak with a logical-CPU denominator and sample interval. Inconsistent
+percentiles or CPU average/peak values are rejected.
+
+An incomplete schema returns `NOT_QUALIFIED`. A document that passes these
+limited field and consistency checks returns `PARTIAL_SCHEMA_VALID`. That status
+never means Q02 is complete or a model is qualified. The checker explicitly
+lists missing Q02 gate evidence: actual token sizes and demonstrated tokenizer
+crossings without byte-cap truncation; per-type recall and quality floors;
+preserved PII/non-secret context and full schema compliance; fault, block, and
+unsafe-forward outcomes; and observed 50k per-chunk/whole-response maximums
+against deadlines and memory budget. It also does not validate actual inference,
+held-out scoring, or confinement. `evidence.sample.json` contains only placeholder
+values and no measurements; it must remain `NOT_QUALIFIED`. The helper performs
+no inference or network access.
+
+Slack acceptance is a separate later track and is not part of this schema check
+or a Q02 requirement. No credentials, raw Slack content, or logs belong in an
+evidence record.
