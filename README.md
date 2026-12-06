@@ -86,6 +86,8 @@ The internal rich `requestBoundFindings` orchestration seam is now used by the o
 
 The readiness foundation performs a bounded fixed `GET /api/tags` probe with no field data, requires explicit local-only operator assurance, and matches one exact installed canonical model name (prefer an explicit `name:tag`, exactly as returned by Ollama) and digest with local GGUF metadata. Digests must be lowercase hexadecimal SHA-256 with either the documented `sha256:` prefix or no prefix, and the configured form is canonicalized only for that prefix. It rejects cloud selectors, ambiguous or changed inventories, and never pulls a model. Set `OLLAMA_NO_CLOUD=1`, restart Ollama, and verify that it listens only on `127.0.0.1:11434` before opting in. MCP Shield cannot attest daemon OS confinement or no-egress behavior, and a pinned digest does not make a local daemon trustworthy.
 
+The bounded real-daemon pilot is a separate operator handoff, not a CI or qualification gate. After installing a local model yourself, run `npm run pilot:ollama -- <model> <full-digest> --local-only`; it uses a fixed synthetic English/Thai/mixed corpus through the built CLI and local STDIO wrapper, with fresh temporary state, fixed loopback endpoint, bounded runtime/output, and no model setup. Missing or refused readiness reports `UNAVAILABLE` with no metrics. See [the Ollama pilot handoff](docs/ollama-pilot.md) for limits, cleanup, and the distinction between wrapper timing and unmeasured daemon resources.
+
 ## Use MCP Shield
 
 These instructions describe the planned v0.1.0 alpha. Run the commands after the project publishes that version to npm.
