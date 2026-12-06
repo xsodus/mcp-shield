@@ -1,3 +1,4 @@
+import { compileSchema, mapStructured, type OutputSchema } from './output-schema.js';
 import { z } from 'zod';
 import { scanKnown } from '../scanner/known.js';
 import { detect } from './detector.js';
@@ -8,7 +9,7 @@ const envelope = z.strictObject({
   jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.number().int().safe()]),
 });
 const response = envelope.extend({
-  result: z.strictObject({ content: z.array(textBlock).min(1), isError: z.boolean().optional() }),
+  result: z.strictObject({ content: z.array(textBlock), structuredContent: z.unknown().optional(), isError: z.boolean().optional() }),
 });
 const findings = z.array(z.strictObject({
   type: z.enum(['token', 'api-key', 'jwt']), text: z.string().min(1),
@@ -26,16 +27,16 @@ const initialize = envelope.extend({
 const list = envelope.extend({
   result: z.strictObject({ tools: z.array(z.strictObject({
     name: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/), description: z.string().optional(),
-    inputSchema: z.strictObject({ type: z.literal('object'), properties: empty.optional() }),
-  })) }),
+    outputSchema: z.unknown().optional(), inputSchema: z.strictObject({ type: z.literal('object'), properties: empty.optional() }),
+  })).max(256) }),
 });
 
 function splitsSurrogate(text: string, offset: number): boolean {
   return /[\uD800-\uDBFF]/.test(text.charAt(offset - 1)) && /[\uDC00-\uDFFF]/.test(text.charAt(offset));
 }
 
-function sanitize(text: string): string {
-  const matches = [...scanKnown(text), ...findings.parse(detect(text))];
+function sanitize(text: string, path: string): string {
+  const matches = [...scanKnown(text), ...findings.parse(detect(text, path))];
   let end = text.length;
   const parts: string[] = [];
   let previous: typeof matches[number] | undefined;
@@ -50,7 +51,7 @@ function sanitize(text: string): string {
   }
   parts.push(text.slice(0, end));
   const safe = parts.reverse().join('');
-  if (scanKnown(safe).length || findings.parse(detect(safe)).length) throw new Error('Residual finding');
+  if (scanKnown(safe).length || findings.parse(detect(safe, path)).length) throw new Error('Residual finding');
   return safe;
 }
 
@@ -58,7 +59,8 @@ function checkIdentifier(text: string): void {
   if (scanKnown(text).length || findings.parse(detect(text)).length) throw new Error('Unsafe protocol identifier');
 }
 
-export function inspect(value: unknown, method: unknown, settings: Settings): unknown {
+export function inspect(value: unknown, method: unknown, settings: Settings,
+  catalog: Map<string, OutputSchema | undefined>, schema?: OutputSchema): unknown {
   if (method === 'initialize') {
     const message = initialize.parse(value);
     if (settings.mode === 'secrets-only') {
@@ -72,16 +74,31 @@ export function inspect(value: unknown, method: unknown, settings: Settings): un
     if (settings.mode === 'secrets-only') {
       // Even an empty list must encounter the detector availability gate.
       checkIdentifier('tools/list');
-      for (const tool of message.result.tools) {
+    }
+    for (const [index, tool] of message.result.tools.entries()) {
+      if (catalog.has(tool.name)) throw new Error('Duplicate tool');
+      if (settings.mode === 'secrets-only') {
         checkIdentifier(tool.name);
-        if (tool.description !== undefined) tool.description = sanitize(tool.description);
+        if (tool.description !== undefined) tool.description = sanitize(tool.description, `/tools/${index}/description`);
       }
+      const compiled = tool.outputSchema === undefined ? undefined : compileSchema(tool.outputSchema, key => {
+        if (settings.mode === 'secrets-only') {
+          checkIdentifier(key);
+          if (/passw(?:or)?d|secret|token|credential|api[_-]?key|private[_-]?key/i.test(key)) throw new Error('Sensitive property');
+        }
+      });
+      catalog.set(tool.name, compiled);
     }
     return list.parse(message);
   }
   if (method !== 'tools/call') throw new Error('Unsupported method');
   const message = response.parse(value);
-  if (settings.mode === 'original') return message;
-  for (const block of message.result.content) block.text = sanitize(block.text);
+  if (!schema && (!message.result.content.length || message.result.structuredContent !== undefined)) throw new Error('Unbound result');
+  const mapText = settings.mode === 'original' ? (text: string) => text : sanitize;
+  if (schema) {
+    if (settings.mode === 'secrets-only') checkIdentifier('structuredContent');
+    message.result.structuredContent = mapStructured(schema, message.result.structuredContent, '/structuredContent', mapText);
+  }
+  for (const [index, block] of message.result.content.entries()) block.text = mapText(block.text, `/content/${index}/text`);
   return response.parse(message);
 }
