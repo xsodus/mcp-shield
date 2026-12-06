@@ -3,10 +3,15 @@ export interface DetectionChunk<T> {
   value: T;
 }
 
+export type DetectorValidation<R> =
+  | { status: 'accepted'; value: R }
+  | { status: 'malformed' }
+  | { status: 'blocked' };
+
 export interface SequentialRunnerOptions<T, R> {
   chunks: readonly DetectionChunk<T>[];
   signal?: AbortSignal;
-  /** Absolute wall-clock budget from runner entry (frame acceptance must be wired above this seam). */
+  /** Absolute monotonic budget from runner entry (frame acceptance must be wired above this seam). */
   responseDeadlineMs: number;
   /** Budget for a chunk's first attempt, any validation, and its one permitted retry. */
   chunkDeadlineMs: number;
@@ -14,7 +19,7 @@ export interface SequentialRunnerOptions<T, R> {
   now?: () => number;
   detect: (chunk: DetectionChunk<T>, signal: AbortSignal) => Promise<unknown>;
   /** Must validate the untrusted response against this trusted chunk, including its exact ID. */
-  validate: (chunk: DetectionChunk<T>, raw: unknown) => R;
+  validate: (chunk: DetectionChunk<T>, raw: unknown) => DetectorValidation<R>;
 }
 
 function fail(): never {
@@ -30,7 +35,7 @@ function linkedAbort(parent: AbortSignal | undefined): { signal: AbortSignal; di
 }
 
 export async function runSequential<T, R>(options: SequentialRunnerOptions<T, R>): Promise<R[]> {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => performance.now());
   const responseEnd = now() + options.responseDeadlineMs;
   const maxAttempts = options.maxAttempts ?? 2;
   if (!Array.isArray(options.chunks)) fail();
@@ -62,14 +67,23 @@ export async function runSequential<T, R>(options: SequentialRunnerOptions<T, R>
           if (linked.signal.aborted) onAbort();
           else linked.signal.addEventListener('abort', onAbort, { once: true });
         });
-        const raw = await Promise.race([options.detect(chunk, linked.signal), timeout, cancelled]);
+        // Defer detector invocation until Promise.race has attached rejection handlers to
+        // all branches. The guard also avoids starting work after a synchronous abort/deadline.
+        const detected = Promise.resolve().then(() => {
+          if (linked.signal.aborted || now() >= responseEnd || now() >= chunkEnd) fail();
+          return options.detect(chunk, linked.signal);
+        });
+        const raw = await Promise.race([detected, timeout, cancelled]);
         if (options.signal?.aborted || now() >= responseEnd || now() >= chunkEnd) fail();
-        try {
-          accepted = { value: options.validate(chunk, raw) };
+        const validation = options.validate(chunk, raw);
+        // Validation is synchronous but may be expensive or trigger cancellation. Recheck
+        // both budgets before interpreting even an accepted/blocked/malformed verdict.
+        if (options.signal?.aborted || now() >= responseEnd || now() >= chunkEnd) fail();
+        if (validation.status === 'accepted') {
+          accepted = { value: validation.value };
           break;
-        } catch {
-          if (attempt + 1 >= maxAttempts) fail();
         }
+        if (validation.status !== 'malformed' || attempt + 1 >= maxAttempts) fail();
       } catch {
         fail();
       } finally {
