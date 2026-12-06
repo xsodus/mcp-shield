@@ -62,11 +62,14 @@ describe('sequential response runner', () => {
 
   it('honors cancellation during an in-flight detector call', async () => {
     const controller = new AbortController();
+    const started = deferred<void>();
     const result = runSequential({
       chunks: [{ chunkId: 'a', value: 1 }], signal: controller.signal,
       responseDeadlineMs: 1000, chunkDeadlineMs: 500,
-      detect: async () => new Promise(() => undefined), validate: () => ({ status: 'accepted', value: 1 }),
+      detect: () => { started.resolve(); return new Promise(() => undefined); },
+      validate: () => ({ status: 'accepted', value: 1 }),
     });
+    await started.promise;
     controller.abort();
     await expect(result).rejects.toThrow('could not be safely processed');
   });
@@ -150,3 +153,9 @@ describe('sequential response runner', () => {
     expect(detect).toHaveBeenCalledTimes(1);
   });
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(res => { resolve = res; });
+  return { promise, resolve };
+}
