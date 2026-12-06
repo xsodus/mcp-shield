@@ -52,6 +52,7 @@ for (const fault of ['malformed', 'missing']) {
       assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
       const report = JSON.parse(result.stdout);
       assert.equal(report.status, 'INCOMPLETE', result.stdout);
+      assert.equal(result.stderr, '');
       assert.equal(Object.hasOwn(report, 'elapsedMs'), false);
       assert.equal(report.modes.every((mode) => mode.timings === null && mode.quality === null), true);
     } finally { await new Promise((resolve) => server.close(resolve)); }

@@ -78,10 +78,10 @@ async function runMode(mode) {
     const setArgs = mode === 'rules-only' ? ['policy', 'use', 'rules-only'] : ['policy', 'use', 'rules+ollama', '--model', MODEL, '--digest', DIGEST, '--local-only'];
     if (!await runActivation([cli, ...setArgs], env)) return { mode, status: 'INCOMPLETE', reason: 'policy-activation-failed', cases: fixedCases.map(({ id, expected }) => ({ id, expected: expected[mode], observed: 'missing', correct: false })), timings: null, quality: null };
   child = spawn(process.execPath, [cli, 'wrap', process.execPath, '--input-type=module', '-e', upstream], { env, stdio: ['pipe', 'pipe', 'pipe'] });
-  let bytes = 0; let carry = ''; const decoder = new StringDecoder('utf8'); const pending = new Map(); const seenIds = new Set(); let protocolError = null; let closeReject;
-  const closed = new Promise((resolve, reject) => { closeReject = reject; child.once('close', (code, signal) => { settlePending(pending, new Error('wrapper-closed')); resolve({ code, signal }); }); });
-  child.once('error', (error) => { protocolError = 'spawn-error'; settlePending(pending, error); closeReject(error); });
-  child.stdin.once('error', (error) => { protocolError = 'stdin-error'; settlePending(pending, error); closeReject(error); });
+  let bytes = 0; let carry = ''; const decoder = new StringDecoder('utf8'); const pending = new Map(); const seenIds = new Set(); let protocolError = null;
+  const closed = new Promise((resolve) => { child.once('close', (code, signal) => { settlePending(pending, new Error('wrapper-closed')); resolve({ kind: 'closed', code, signal }); }); });
+  child.once('error', (error) => { protocolError = 'spawn-error'; settlePending(pending, error); });
+  child.stdin.once('error', (error) => { protocolError = 'stdin-error'; settlePending(pending, error); });
   child.stderr.resume();
   child.stdout.on('data', (chunk) => {
     bytes += chunk.length; if (bytes > MAX_OUTPUT_BYTES) { protocolError = 'output-limit'; settlePending(pending, new Error('output-limit')); void stopChild(child); return; }
@@ -90,7 +90,7 @@ async function runMode(mode) {
   });
   const sendRequest = (request) => new Promise((resolve, reject) => { pending.set(request.id, { resolve, reject }); try { child.stdin.write(`${JSON.stringify(request)}\n`); } catch { pending.delete(request.id); reject(new Error('stdin-error')); } });
   const sendNotification = (request) => { try { child.stdin.write(`${JSON.stringify(request)}\n`); } catch { protocolError = 'stdin-error'; settlePending(pending, new Error('stdin-error')); } };
-  const watchdog = setTimeout(() => { protocolError = 'watchdog'; const error = new Error('watchdog'); settlePending(pending, error); closeReject(error); void stopChild(child); }, MAX_RUNTIME_MS);
+  const watchdog = setTimeout(() => { protocolError = 'watchdog'; settlePending(pending, new Error('watchdog')); void stopChild(child); }, MAX_RUNTIME_MS);
   let closeTimer; const started = performance.now(); const responses = [];
   try {
     const initialized = await sendRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
