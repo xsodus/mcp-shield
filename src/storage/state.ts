@@ -7,7 +7,7 @@ import { z } from 'zod';
 const positive = z.number().int().positive().safe();
 export const settingsSchema = z.strictObject({
   version: z.literal(1),
-  mode: z.enum(['secrets-only', 'original']),
+  mode: z.enum(['rules-only', 'original']),
   originalConfirmed: z.literal(true).optional(),
   activeModel: z.string().min(1).max(128).nullable(),
   limits: z.strictObject({
@@ -19,7 +19,7 @@ export const settingsSchema = z.strictObject({
 }).refine((s) => (s.mode === 'original') === (s.originalConfirmed === true));
 export type Settings = z.infer<typeof settingsSchema>;
 export const defaultSettings: Settings = {
-  version: 1, mode: 'secrets-only', activeModel: null,
+  version: 1, mode: 'rules-only', activeModel: null,
   limits: { contextTokens: 4096, targetTokens: 2048, overlapTokens: 256, outputReserveTokens: 1024,
     safetyReserveTokens: 512, maxActiveInference: 1, maxWaitingResponses: 8, idleTimeoutMs: 300000,
     chunkDeadlineMs: 10000, responseDeadlineMs: 60000, maxFrameBytes: 1048576, maxResponseTokens: 50000 },

@@ -12,7 +12,7 @@ const limits = {
 };
 try {
   await writeFile(join(state, 'settings.json'), JSON.stringify({
-    version: 1, mode: 'secrets-only', activeModel: null, limits,
+    version: 1, mode: 'rules-only', activeModel: null, limits,
   }));
   const upstream = "process.stdin.on('data',()=>{const f=Buffer.from(JSON.stringify({jsonrpc:'2.0',id:41,result:{content:[{type:'text',text:'synthetic safe'}]}})+'\\n');process.stdout.write(f.subarray(0,1));setTimeout(()=>process.stdout.write(f.subarray(1)),80)});";
   const run = spawnSync(process.execPath, [

@@ -33,14 +33,14 @@ program.command('status')
     }
   });
 program.command('policy').command('use').argument('<mode>').action(async (mode: string) => {
-  if (mode === 'secrets-only') {
+  if (mode === 'rules-only') {
     try {
       await new StateStore().updateSettings((settings) => {
         delete settings.originalConfirmed;
-        return { ...settings, mode: 'secrets-only' };
+        return { ...settings, mode: 'rules-only' };
       });
     } catch {
-      process.stderr.write('Could not restore Secrets Only.\n');
+      process.stderr.write('Could not activate Rules-only.\n');
       process.exitCode = 1;
     }
     return;

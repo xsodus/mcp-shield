@@ -63,12 +63,11 @@ try {
     input: '{"jsonrpc":"2.0","id":71,"method":"tools/call","params":{"name":"fixture"}}\n',
   });
   assert.deepEqual(JSON.parse(stdio.stdout), {
-    jsonrpc: '2.0',
-    id: 71,
-    error: { code: -32603, message: 'Response blocked by MCP Shield.' },
+    jsonrpc: '2.0', id: 71,
+    result: { content: [{ type: 'text', text: 'Mali Example ส่ง SYNTHETIC_SECRET แล้ว' }] },
   });
   assert.equal(stdio.stderr, '');
-  console.log('PASS: packed install CLI help and synthetic STDIO fail-closed smoke');
+  console.log('PASS: packed install CLI help and deterministic Rules-only STDIO smoke');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

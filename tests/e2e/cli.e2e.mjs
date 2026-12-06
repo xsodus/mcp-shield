@@ -64,15 +64,40 @@ test('wrapper refuses corrupt settings before starting the upstream server', () 
   assert.equal(existsSync(marker), false);
 });
 
-test('wrapper blocks upstream content until the protection pipeline exists', () => {
+test('Rules-only preserves benign upstream content without a detector', () => {
   const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'], {
     input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
     env: { ...process.env, MCP_SHIELD_STATE_DIR: join(profile, 'fresh-state') }, timeout: 5000,
   });
   assert.equal(result.status, 0);
-  assert.deepEqual(JSON.parse(result.stdout), { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
-  assert.doesNotMatch(result.stdout, /synthetic response/);
+  assert.deepEqual(JSON.parse(result.stdout), { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'synthetic response' }] } });
+  assert.match(result.stdout, /synthetic response/);
   assert.equal(result.stderr, '');
+});
+
+test('Rules-only blocks a deterministic credential and never releases raw content', () => {
+  const state = join(profile, 'rules-block');
+  const upstream = "process.stdin.once('data', () => console.log(JSON.stringify({jsonrpc:'2.0',id:1,result:{content:[{type:'text',text:'password = fixture-only'}]}})))";
+  const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, '-e', upstream], {
+    input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+  assert.doesNotMatch(result.stdout, /fixture-only/);
+});
+
+test('legacy Secrets Only state is rejected instead of treated as protected', () => {
+  const state = join(profile, 'legacy-secrets-only');
+  mkdirSync(state);
+  writeFileSync(join(state, 'settings.json'), JSON.stringify({ version: 1, mode: 'secrets-only', originalConfirmed: false }));
+  const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'], {
+    input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Invalid settings\.json/);
 });
 
 test('wrapper stops if settings become corrupt before a response', async () => {
@@ -158,8 +183,8 @@ test('compiled wrapper routes the same tool result under both policies', async (
     return JSON.parse(run.stdout);
   };
   const expected = (text) => ({ jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text }] } });
-  assert.deepEqual(call(['--import', './tests/fixtures/install-detector.mjs', ...wrap]), expected('Mali Example ส่ง [REDACTED] แล้ว'));
-  assert.deepEqual(call(wrap), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
+  assert.deepEqual(call(['--import', './tests/fixtures/install-detector.mjs', ...wrap]), expected('Mali Example ส่ง SYNTHETIC_SECRET แล้ว'));
+  assert.deepEqual(call(wrap), expected('Mali Example ส่ง SYNTHETIC_SECRET แล้ว'));
   const transition = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'original'], options);
   assert.equal(transition.status, 1);
   assert.equal(existsSync(join(state, 'settings.json')), false);
@@ -174,7 +199,7 @@ test('compiled wrapper routes the same tool result under both policies', async (
   assert.deepEqual(call(malformed), { jsonrpc: '2.0', id: 4, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
 });
 
-for (const initialMode of ['original', 'secrets-only']) {
+for (const initialMode of ['original', 'rules-only']) {
   test(`pending ${initialMode} request blocks when policy changes`, async () => {
     const { defaultSettings } = await import('../../dist/storage/state.js');
     const state = join(profile, 'pending-' + initialMode);
@@ -198,7 +223,7 @@ for (const initialMode of ['original', 'secrets-only']) {
       while (!existsSync(ready) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
       assert.ok(existsSync(ready));
       if (initialMode === 'original') {
-        const reset = spawnSync(process.execPath, [cli, 'policy', 'use', 'secrets-only'], { env, input: '', timeout: 5000 });
+      const reset = spawnSync(process.execPath, [cli, 'policy', 'use', 'rules-only'], { env, input: '', timeout: 5000 });
         assert.equal(reset.status, 0);
         assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), defaultSettings);
       } else {

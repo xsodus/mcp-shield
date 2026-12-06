@@ -66,7 +66,7 @@ try {
 
   const unselected = join(root, 'unselected');
   mkdirSync(unselected);
-  writeFileSync(join(unselected, 'settings.json'), JSON.stringify({ ...settings, activeModel: null, mode: 'secrets-only', originalConfirmed: undefined }));
+  writeFileSync(join(unselected, 'settings.json'), JSON.stringify({ ...settings, activeModel: null, mode: 'rules-only', originalConfirmed: undefined }));
   const noSelection = run(unselected, '--json');
   assert.equal(noSelection.status, 0, noSelection.stderr);
   assert.equal(JSON.parse(noSelection.stdout).model.registration, 'not-configured');
