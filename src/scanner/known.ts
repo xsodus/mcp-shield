@@ -16,7 +16,7 @@ const contextualPatterns: Array<{ type: Finding['type']; pattern: RegExp }> = [
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:aws[_-]?(?:secret[_-]?access[_-]?key|session[_-]?token)|secret[_-]?access[_-]?key)${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:client[_-]?secret|service[_-]?principal[_-]?secret)${assignment}([A-Za-z0-9~._-]{16,})${valueBoundary}`, 'gi') },
   { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}storage[_-]?(?:account[_-]?)?(?:access[_-]?)?key${assignment}([A-Za-z0-9+/]{32,}={0,2})${valueBoundary}`, 'gi') },
-  { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:sas[_-]?(?:token|signature))${assignment}([A-Za-z0-9%+/_-]{16,})${valueBoundary}`, 'gi') },
+  { type: 'token', pattern: new RegExp(String.raw`${keyBoundary}(?:sas[_-]?(?:token|signature))${assignment}([A-Za-z0-9%+/_-]{16,}={0,2})${valueBoundary}`, 'gi') },
 ];
 
 function contextualMatches(text: string): Finding[] {
@@ -26,15 +26,6 @@ function contextualMatches(text: string): Finding[] {
     const start = match.index + match[0].lastIndexOf(value);
     return { type, start, end: start + value.length, text: value };
   }).filter((match): match is Finding => match !== undefined));
-  const accountKeyFindings: Finding[] = [];
-  const accountKeyPattern = /\bAccountKey\s*=\s*["']?([A-Za-z0-9+/]{32,}={0,2})(?=["';\s}]|$)/gi;
-  for (const match of text.matchAll(accountKeyPattern)) {
-    if (match.index === undefined || !/(?:DefaultEndpointsProtocol|AccountName|EndpointSuffix)\s*=/i.test(text.slice(Math.max(0, match.index - 256), match.index))) continue;
-    const value = match[1];
-    if (!value) continue;
-    const start = match.index + match[0].lastIndexOf(value);
-    accountKeyFindings.push({ type: 'token', start, end: start + value.length, text: value });
-  }
   const urlFindings: Finding[] = [];
   const urlPattern = /https?:\/\/[^\s"'<>]+/gi;
   for (const match of text.matchAll(urlPattern)) {
@@ -45,20 +36,27 @@ function contextualMatches(text: string): Finding[] {
     const queryStart = match[0].indexOf('?');
     if (queryStart < 0) continue;
     const fragmentStart = match[0].indexOf('#', queryStart);
+    if (parsed.search === '' || (fragmentStart >= 0 && fragmentStart < queryStart)) continue;
     const rawQuery = match[0].slice(queryStart + 1, fragmentStart < 0 ? undefined : fragmentStart);
     const parameterPattern = /(?:^|&(?:amp;)?)([^&]*)/gi;
+    let hasVersion = false;
+    const matches: Finding[] = [];
     for (const parameterMatch of rawQuery.matchAll(parameterPattern)) {
       const parameter = parameterMatch[1] ?? '';
       const offset = (parameterMatch.index ?? 0) + parameterMatch[0].length - parameter.length;
       const equals = parameter.indexOf('=');
-      if (equals < 0 || parameter.slice(0, equals).toLowerCase() !== 'sig') continue;
+      if (equals < 0) continue;
+      const name = parameter.slice(0, equals).toLowerCase();
+      if (name === 'sv' && parameter.slice(equals + 1).length > 0) hasVersion = true;
+      if (name !== 'sig') continue;
       const value = parameter.slice(equals + 1);
       if (!/^[A-Za-z0-9%+/_=-]{16,}$/.test(value)) continue;
       const start = match.index + queryStart + 1 + offset + equals + 1;
-      urlFindings.push({ type: 'token', start, end: start + value.length, text: value });
+      matches.push({ type: 'token', start, end: start + value.length, text: value });
     }
+    if (hasVersion) urlFindings.push(...matches);
   }
-  return [...assignmentFindings, ...accountKeyFindings, ...urlFindings];
+  return [...assignmentFindings, ...urlFindings];
 }
 
 export function scanKnown(text: string) {

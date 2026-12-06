@@ -25,7 +25,7 @@ it.each([
   ['azure client secret', 'c'.repeat(40), 'client-secret => '],
   ['azure opaque client secret', 'opaque~secret._-value123', 'clientSecret="'],
   ['azure storage key', 'e'.repeat(40), 'storage_account_key='],
-  ['azure SAS signature', 'd'.repeat(24), 'sas_signature='],
+  ['azure SAS signature', 'd'.repeat(24) + '==', 'sas_signature='],
 ] as const)('finds a synthetic %s as one whole span', (_name, value, prefix) => {
   const text = `🐘 ${prefix}${value}"; trailing text`;
   const finding = scanKnown(text).find(candidate => candidate.text === value);
@@ -37,7 +37,7 @@ it.each([
 
 it('recognizes SAS signatures only in explicit storage URLs and ignores nearby noise', () => {
   const value = 'd'.repeat(24);
-  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?path=${value}&sig=${value}%3D%3D&amp;sig=${value}`;
+  const text = `sig=${value} azure note; https://acct.blob.core.windows.net/c?sv=1&path=${value}&sig=${value}%3D%3D&amp;sig=${value}`;
   const encoded = `${value}%3D%3D`;
   const findings = scanKnown(text).filter(finding => finding.text === value || finding.text === encoded);
   expect(findings).toHaveLength(2);
@@ -47,13 +47,15 @@ it('recognizes SAS signatures only in explicit storage URLs and ignores nearby n
   ]);
   expect(scanKnown(`https://example.com/blob.core.windows.net/c?sig=${value}`)).toEqual([]);
   expect(scanKnown(`https://acct.blob.core.windows.net.evil.test/c?sig=${value}`)).toEqual([]);
+  expect(scanKnown(`https://acct.blob.core.windows.net/c?sig=${value}`)).toEqual([]);
+  expect(scanKnown(`https://acct.blob.core.windows.net/c#frag?sv=1&sig=${value}`)).toEqual([]);
 });
 
-it('requires Azure storage connection context for AccountKey assignments', () => {
+it('defers conventional AccountKey connection strings outside this field-line slice', () => {
   const value = 'f'.repeat(40);
   expect(scanKnown(`AccountKey=${value}`)).toEqual([]);
   const text = `DefaultEndpointsProtocol=https;AccountName=synthetic;AccountKey="${value}";EndpointSuffix=core.windows.net`;
-  expect(scanKnown(text).map(finding => finding.text)).toEqual([value]);
+  expect(scanKnown(text)).toEqual([]);
 });
 
 it('ignores identifiers, placeholders, hashes, embedded signatures, and unrelated nearby assignments', () => {
