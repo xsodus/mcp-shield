@@ -71,7 +71,9 @@ describe('read-only JSON MCP config preview', () => {
       const subdirectory = join(directory, 'directory.json');
       await writeFile(malformed, '{"canary":"SYNTHETIC_SECRET"');
       await writeFile(oversized, Buffer.alloc(MAX_CONFIG_BYTES + 1, 32));
-      await writeFile(join(directory, 'target.json'), '{}');
+      const target = join(directory, 'target.json');
+      await writeFile(target, JSON.stringify({ mcpServers: { synthetic: { command: 'SYNTHETIC_TARGET' } } }));
+      await expect(previewJsonMcpConfigFile(target)).resolves.toEqual([{ index: 1, transport: 'local-stdio' }]);
       await symlink(join(directory, 'target.json'), symlinkPath);
       await mkdir(subdirectory);
       for (const path of [join(directory, 'missing.json'), malformed, oversized, symlinkPath, subdirectory, '-', 'https://synthetic.invalid/config.json']) {
