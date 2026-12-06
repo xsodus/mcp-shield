@@ -10,6 +10,16 @@ let profile;
 before(() => { profile = mkdtempSync(join(tmpdir(), 'mcp-shield-e2e-')); });
 after(() => { rmSync(profile, { recursive: true, force: true }); });
 
+function linuxProcessStartTime(pid) {
+  if (process.platform !== 'linux') return undefined;
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const fields = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/);
+    const startTime = fields[19];
+    return /^\d+$/.test(startTime ?? '') ? startTime : undefined;
+  } catch { return undefined; }
+}
+
 test('built CLI prints help in an isolated profile', () => {
   const result = spawnSync(process.execPath, ['dist/cli/index.js', '--help'], {
     encoding: 'utf8', env: { ...process.env, HOME: profile, XDG_CONFIG_HOME: profile },
@@ -93,6 +103,7 @@ test('wrapper stops if settings become corrupt before a response', async () => {
 });
 
 test('wrapper terminates an upstream that ignores shutdown after a malformed frame', { skip: process.platform === 'win32', timeout: 7000 }, async () => {
+  const testStartedAt = performance.now();
   const marker = join(profile, 'stubborn-pid');
   const child = spawn(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/stubborn-server.mjs', marker], {
     env: { ...process.env, MCP_SHIELD_STATE_DIR: join(profile, 'stubborn-state') },
@@ -103,19 +114,31 @@ test('wrapper terminates an upstream that ignores shutdown after a malformed fra
   child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
   const exit = new Promise((resolve) => child.once('close', resolve));
   let serverPid;
+  let fixtureStartTime;
   try {
     const deadline = Date.now() + 5000;
     while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     assert.ok(existsSync(marker), 'upstream did not start');
-    serverPid = Number(readFileSync(marker, 'utf8'));
+    const [pidText, observedStartTime] = readFileSync(marker, 'utf8').split('\n');
+    serverPid = Number(pidText);
+    fixtureStartTime = observedStartTime;
     child.stdin.write('{invalid synthetic-canary}\n');
     assert.equal(await exit, 1);
     assert.equal(stdout, '');
     assert.doesNotMatch(stderr, /synthetic-canary/);
-    assert.throws(() => process.kill(serverPid, 0), { code: 'ESRCH' });
+    try {
+      assert.throws(() => process.kill(serverPid, 0), { code: 'ESRCH' });
+    } catch (error) {
+      const currentStartTime = linuxProcessStartTime(serverPid);
+      const identity = fixtureStartTime && fixtureStartTime !== 'unavailable' && currentStartTime
+        ? currentStartTime === fixtureStartTime ? 'same fixture' : 'different PID identity'
+        : 'unknown';
+      if (error instanceof Error) error.message += ` (fixture cleanup identity: ${identity})`;
+      throw error;
+    }
+    assert.ok(performance.now() - testStartedAt < 6_000, 'wrapper did not finish cleanup before the synthetic fixture watchdog');
   } finally {
     child.kill('SIGKILL');
-    if (serverPid) { try { process.kill(serverPid, 'SIGKILL'); } catch { /* Already exited. */ } }
   }
 });
 
