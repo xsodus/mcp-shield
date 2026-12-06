@@ -2,7 +2,7 @@
 
 MCP Shield is a CLI project for protecting credentials in responses from local MCP STDIO servers. It is designed to wrap servers configured in Claude Code, Codex, and Cursor while keeping the client's existing AI provider connection.
 
-**Project status.** Implementation is planned. This checkout contains the [action plan](MCP_SHIELD_ACTION_PLAN.md) and project documentation. The CLI, npm package, and development scripts are pending. Linux x64 with CPU inference is the first validation target.
+**Project status.** The CLI package and development checks are scaffolded; protection and client integration are not implemented. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for progress. Linux x64 with CPU inference is the first validation target.
 
 ## Privacy modes
 
@@ -146,7 +146,7 @@ git clone https://github.com/xsodus/mcp-shield.git
 cd mcp-shield
 ```
 
-The planned stack is TypeScript on Node.js, Commander.js for the CLI, the MCP SDK for STDIO, and `node-llama-cpp` for local GGUF inference. Use the Node.js version pinned by the project once the scaffold lands. The table shows where the implementation will live.
+The stack uses TypeScript on Node.js, Commander.js for the CLI, and the MCP SDK for STDIO; `node-llama-cpp` is planned for local GGUF inference. Use the Node.js major pinned in `.nvmrc`. The table shows where the implementation will live.
 
 | Path | Responsibility |
 | --- | --- |
