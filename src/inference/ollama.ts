@@ -87,6 +87,7 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
       settled = true; cleanup(); resolve(value);
     };
     const onResponse = (incoming: IncomingMessage) => {
+      if (settled) { incoming.destroy(); return; }
       response = incoming;
       const stream = response;
       const rejectResponse = (error: Error) => fail(error);
@@ -100,11 +101,12 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
       if (Number.isFinite(declaredLength) && declaredLength > maxResponseBytes) { fail(new Error('Response exceeds bound')); return; }
       const chunks: Buffer[] = []; let bytes = 0;
       stream.on('data', (chunk: Buffer) => {
+        if (settled) return;
         bytes += chunk.byteLength;
         if (bytes > maxResponseBytes) { fail(new Error('Response exceeds bound')); return; }
         chunks.push(chunk);
       });
-      stream.on('end', () => { ended = true; succeed({ status: stream.statusCode ?? 0, body: Buffer.concat(chunks, bytes) }); });
+      stream.on('end', () => { if (settled) return; ended = true; succeed({ status: stream.statusCode ?? 0, body: Buffer.concat(chunks, bytes) }); });
     };
     try {
       request = requestFactory({ hostname: '127.0.0.1', port: 11434, path: '/api/chat', method: 'POST', agent: false,
@@ -112,9 +114,9 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
     } catch (error) { fail(error instanceof Error ? error : new Error('request failed')); return; }
     const signal = init.signal;
     abortListener = () => fail(new Error('aborted'));
+    request.on('error', (error) => fail(error));
     if (signal?.aborted) { abortListener(); return; }
     signal?.addEventListener('abort', abortListener, { once: true });
-    request.on('error', (error) => fail(error));
     request.end(init.body as string);
   });
 }
@@ -128,7 +130,7 @@ export async function requestFindings(model: string, prompt: string, options: Ol
   }
   rejectCloudModel(model);
   if (!Number.isSafeInteger(limits.maxInputBytes) || limits.maxInputBytes < 1 ||
-      (prompt.length > limits.maxInputBytes && Buffer.byteLength(prompt, 'utf8') > limits.maxInputBytes)) throw new Error('Ollama input exceeds bound');
+      prompt.length > limits.maxInputBytes || Buffer.byteLength(prompt, 'utf8') > limits.maxInputBytes) throw new Error('Ollama input exceeds bound');
   const body = JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], format: outputFormat, stream: false });
   if (encoder.encode(body).byteLength > limits.maxRequestBytes) throw new Error('Ollama request exceeds bound');
   if (options.signal?.aborted) throw new Error('Ollama request cancelled');
@@ -145,13 +147,14 @@ export async function requestFindings(model: string, prompt: string, options: Ol
     });
     operation.catch(() => undefined);
     const result = await Promise.race([operation, timerPromise]);
+    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
     if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
     const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
     const findings = resultSchema.parse(JSON.parse(parsed.message.content)).findings;
     for (const finding of findings) {
       if (finding.end > prompt.length || finding.start >= finding.end) throw new Error('Ollama finding is out of bounds');
     }
-    if (performance.now() > deadlineAt) throw new Error('Ollama deadline exceeded');
+    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
     return findings;
   } catch {
     throw new Error('Ollama request failed');

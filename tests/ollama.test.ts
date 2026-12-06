@@ -30,6 +30,12 @@ describe('isolated Ollama adapter', () => {
     await expect(requestFindings('synthetic-local', prompt, { allowedModel: 'synthetic-local', maxInputBytes: 2, transport })).rejects.toThrow('input exceeds bound');
     expect(calls).toBe(0);
     await expect(requestFindings('synthetic-local', prompt, { allowedModel: 'different-model', transport })).rejects.toThrow('Unauthorized local Ollama model selector');
+    let unicodeCalls = 0;
+    await expect(requestFindings('synthetic-local', 'ก'.repeat(20), {
+      allowedModel: 'synthetic-local', maxInputBytes: 30,
+      transport: () => { unicodeCalls++; return Promise.resolve({ status: 200, body: response({ findings: [] }) }); },
+    })).rejects.toThrow('input exceeds bound');
+    expect(unicodeCalls).toBe(0);
   });
 
   it('fails closed on oversized, malformed, invalid, and non-success responses', async () => {
@@ -94,5 +100,18 @@ describe('isolated Ollama adapter', () => {
       requestFactory: () => { calls++; throw new Error('must not call'); },
     })).rejects.toThrow('cancelled');
     expect(calls).toBe(0);
+  });
+
+  it('cancels an in-flight request when the caller aborts', async () => {
+    const caller = new AbortController(); let aborted = false;
+    const pending = requestFindings('synthetic-local', prompt, {
+      allowedModel: 'synthetic-local', signal: caller.signal,
+      transport: async (_url, init) => await new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); }, { once: true });
+      }),
+    });
+    setTimeout(() => caller.abort(), 5);
+    await expect(pending).rejects.toThrow('request failed');
+    expect(aborted).toBe(true);
   });
 });
