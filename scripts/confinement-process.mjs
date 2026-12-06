@@ -6,19 +6,19 @@ const cleanupTimeoutMs = 500;
 const pollMs = 10;
 const maximumProcEntries = 512;
 
-function processGroupHasRunningProcesses(processGroupId) {
+export function processGroupHasRunningProcesses(processGroupId) {
   let directory;
   let inspected = 0;
   try {
     directory = opendirSync('/proc');
     let entry;
     while ((entry = directory.readSync()) !== null) {
-      if (!/^\d+$/.test(entry)) continue;
+      if (!/^\d+$/.test(entry.name)) continue;
       inspected += 1;
       if (inspected > maximumProcEntries) return true;
       let stat;
       try {
-        stat = readFileSync(`/proc/${entry}/stat`, 'utf8');
+        stat = readFileSync(`/proc/${entry.name}/stat`, 'utf8');
       } catch (error) {
         if (error?.code === 'ENOENT') continue;
         return true;

@@ -11,18 +11,20 @@ The check is bounded and starts only the fixed repository-owned
 does not launch a worker. The toy checks that user, network, mount, and PID
 namespace identities differ from the caller and that the user mapping is the
 expected single-UID mapping. Under Bubblewrap it first parses mountinfo and
-requires the effective `/` mount to list `ro` before attempting a disposable
-root write; if that prerequisite is missing or malformed, it skips the write.
-It also verifies `/tmp` is a writable tmpfs and checks the exact probe
+requires exactly one `/` mount entry with `ro` before attempting a disposable
+root write. Missing, malformed, or duplicate root entries skip the write. It
+also verifies `/tmp` is a writable tmpfs and checks the exact probe
 environment allowlist. Probe processes start in an isolated process group with
 a three-second hard `SIGKILL` deadline. On timeout the supervisor sends
 `SIGKILL` to the process and its whole group, then confirms no live group member
 remains within 500 ms, scanning at most 512 `/proc` entries; exceeding the cap
 or any inspection error makes the proof unavailable. Bubblewrap also uses
-`--die-with-parent`. A separate
-bounded regression waits for a fixed helper-child readiness marker before
-forcing timeout and checking the helper has stopped. If that lifecycle check
-fails, the namespace probes are skipped. The commands use no shell, discard
+`--die-with-parent`. The fixed helper emits readiness only after its own
+entry-point initialization; the parent relays that marker to the supervisor.
+A bounded regression waits for this marker before forcing timeout and checking
+the helper has stopped. Another regression verifies that the `/proc` scan sees
+a live toy process before cleanup. If the lifecycle check fails, the namespace
+probes are skipped. The commands use no shell, discard
 unexpected output, and have fixed arguments. Probes run only
 when the parent already has `no_new_privs`, matching real/effective user and
 group IDs, and zero effective, permitted, and ambient capabilities. Setuid/

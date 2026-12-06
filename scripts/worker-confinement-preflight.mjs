@@ -79,18 +79,19 @@ report('no_new_privs_unprivileged_context', safe ? 'AVAILABLE' : 'UNAVAILABLE');
 const childEnv = safe ? namespaceEnvironment() : undefined;
 const interpreter = process.execPath;
 const lifetime = safe
-  ? await runBounded(interpreter, [toy, 'lifetime-parent'], childEnv, 150)
+  ? await runBounded(interpreter, [toy, 'lifetime-parent'], childEnv, 500, 'MCP_SHIELD_HELPER_READY\n')
   : { timedOut: false, childrenStopped: false };
-report('probe_lifetime_binding', lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE');
+const lifetimePassed = lifetime.timedOut && lifetime.readySeen && lifetime.childrenStopped;
+report('probe_lifetime_binding', lifetimePassed ? 'PASS' : 'UNAVAILABLE');
 const canRunNamespaceProbes = safe && childEnv !== undefined
-  && lifetime.timedOut && lifetime.childrenStopped;
+  && lifetimePassed;
 const userNs = findExecutable('unshare');
 report(
   'namespace_behavior_probe',
   canRunNamespaceProbes && (await runBounded(userNs, [
     '--user', '--map-root-user', '--net', '--mount', '--pid', '--fork',
     '--mount-proc', '--', interpreter, toy, 'namespaces',
-  ], childEnv)).ok && lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE',
+  ], childEnv)).ok && lifetimePassed ? 'PASS' : 'UNAVAILABLE',
 );
 
 const bubblewrap = findExecutable('bwrap');
@@ -101,7 +102,7 @@ report(
     '--unshare-ipc', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
     '--tmpfs', '/tmp', '--die-with-parent', '--cap-drop', 'ALL',
     '--', interpreter, toy, 'bubblewrap',
-  ], childEnv)).ok && lifetime.timedOut && lifetime.childrenStopped ? 'PASS' : 'UNAVAILABLE',
+  ], childEnv)).ok && lifetimePassed ? 'PASS' : 'UNAVAILABLE',
 );
 
 let seccompPresent = false;

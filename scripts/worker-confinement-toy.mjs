@@ -70,13 +70,20 @@ const mode = process.argv[2];
 if (mode === 'lifetime-parent') {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'lifetime-hold'], {
     env: { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' },
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'ignore'],
     shell: false,
   });
   child.on('error', () => process.exit(2));
-  child.once('spawn', () => process.stdout.write('MCP_SHIELD_HELPER_READY\n'));
+  let helperReadyBuffer = '';
+  child.stdout.on('data', chunk => {
+    helperReadyBuffer = `${helperReadyBuffer}${chunk.toString('utf8')}`.slice(-'MCP_SHIELD_HELPER_READY\n'.length);
+    if (helperReadyBuffer === 'MCP_SHIELD_HELPER_READY\n') {
+      process.stdout.write('MCP_SHIELD_HELPER_READY\n');
+    }
+  });
   setInterval(() => {}, 1000);
 } else if (mode === 'lifetime-hold') {
+  process.stdout.write('MCP_SHIELD_HELPER_READY\n');
   setInterval(() => {}, 1000);
 } else {
   const passed = mode === 'namespaces' ? namespaceCheck()
