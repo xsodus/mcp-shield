@@ -139,6 +139,8 @@ npm uninstall -g mcp-shield
 
 Read the [action plan](MCP_SHIELD_ACTION_PLAN.md) for task order and acceptance criteria. Agents should start with [AGENT.md](AGENT.md).
 
+For the bounded Linux x64 worker capability check and its fail-closed result, see the [worker confinement preflight runbook](docs/worker-confinement-preflight.md).
+
 Clone the repository to work on the project today.
 
 ```sh
