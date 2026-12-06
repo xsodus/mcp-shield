@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planJsonMcpServerRestore, type JsonObject } from '../src/integrations/json-config-restore-plan.js';
+import { planJsonMcpServerRestore, planJsonMcpServerRestoreBatch, type JsonObject } from '../src/integrations/json-config-restore-plan.js';
 
 describe('in-memory JSON MCP config restore planner', () => {
   const original: JsonObject = {
@@ -86,5 +86,33 @@ describe('in-memory JSON MCP config restore planner', () => {
     });
     expect(conflict.diagnostic).toEqual({ status: 'conflict', reason: 'selected-entry-changed' });
     expect(JSON.stringify(conflict.diagnostic)).not.toMatch(/SYNTHETIC_SECRET|private-name/);
+  });
+
+  it('plans every batch entry against one snapshot and preserves unrelated changes', () => {
+    const batchOriginal: JsonObject = { one: { command: 'old-one' }, two: { command: 'old-two' }, same: { command: 'old-same' } };
+    const batchExpected: JsonObject = { one: { command: 'wrapped-one' }, two: { command: 'wrapped-two' }, same: { command: 'wrapped-same' } };
+    const batchCurrent: JsonObject = {
+      one: { command: 'wrapped-one' }, two: { command: 'user-edit' },
+      same: { command: 'old-same' }, extra: { command: 'unrelated-edit' },
+    };
+    const result = planJsonMcpServerRestoreBatch(['one', 'two', 'same'], batchOriginal, batchExpected, batchCurrent);
+    expect(result.counts).toEqual({ restore: 1, unchanged: 1, conflict: 1 });
+    expect(result.results).toEqual([
+      { ordinal: 1, status: 'restore' }, { ordinal: 2, status: 'conflict' }, { ordinal: 3, status: 'noop' },
+    ]);
+    expect(result.servers).toEqual({ ...batchCurrent, one: batchOriginal.one });
+    expect(result.servers.extra).toEqual(batchCurrent.extra);
+    expect(JSON.stringify({ results: result.results, counts: result.counts })).not.toMatch(/one|two|user-edit|wrapped|command/);
+    expect(batchCurrent.one).toEqual(batchExpected.one);
+  });
+
+  it('repeats as unchanged and rejects ambiguous selections or non-JSON maps', () => {
+    const once = planJsonMcpServerRestoreBatch(['selected'], original, expected, expected);
+    const twice = planJsonMcpServerRestoreBatch(['selected'], original, expected, once.servers);
+    expect(once.counts.restore).toBe(1);
+    expect(twice.counts.unchanged).toBe(1);
+    expect(() => planJsonMcpServerRestoreBatch(['selected', 'selected'], original, expected, expected)).toThrow(TypeError);
+    expect(() => planJsonMcpServerRestoreBatch([' '], original, expected, expected)).toThrow(TypeError);
+    expect(() => planJsonMcpServerRestoreBatch(['selected'], original, expected, { bad: undefined } as unknown as JsonObject)).toThrow(TypeError);
   });
 });
