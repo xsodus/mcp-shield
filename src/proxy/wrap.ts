@@ -4,6 +4,7 @@ import { inspect, inspectWithOllama } from '../policy/response.js';
 import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
+import type { OllamaTransport } from '../inference/ollama.js';
 
 async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   return waitForBackpressure(
@@ -42,7 +43,7 @@ function isResponseFor(value: unknown, id: string | number): boolean {
     Number.isSafeInteger(error.code) && typeof error.message === 'string';
 }
 
-export async function wrap(command: string, args: string[], state = new StateStore()): Promise<void> {
+export async function wrap(command: string, args: string[], state = new StateStore(), runtime: { ollamaTransport?: OllamaTransport } = {}): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
   const initial = await state.readSettings();
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -163,26 +164,20 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const release = async (current: Settings, outputReady = true): Promise<void> => {
+      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         try {
-          if (!outputReady) throw new Error('Output deadline expired');
-          if (failure || current.mode !== entry.settings.mode ||
-              JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
-              JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
-              frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes)) throw new Error('Blocked');
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
           if (entry.settings.mode === 'rules+ollama') {
             outgoing = await inspectWithOllama(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''), {
-              signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs,
+              signal: entry.controller.signal, deadlineAt: frame.ingressAt + entry.settings.limits.responseDeadlineMs, transport: runtime.ollamaTransport,
             });
           } else {
             outgoing = inspect(value, entry.method, entry.settings, discovered, catalog?.get(entry.name ?? ''));
           }
-          if (entry.settings.mode !== 'original' &&
-              frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
+          if (entry.settings.mode !== 'original' && frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
             throw new Error('Response deadline expired');
           }
           if (entry.method === 'tools/list') {
@@ -190,6 +185,19 @@ export async function wrap(command: string, args: string[], state = new StateSto
           }
         } catch {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+        }
+        return { outgoing, nextCatalog };
+      };
+      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }, outputReady = true): void => {
+        let outgoing = computed.outgoing;
+        let nextCatalog = computed.nextCatalog;
+        if (!outputReady || failure || current.mode !== entry.settings.mode ||
+            JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
+            JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
+            frame.data.length > Math.min(current.limits.maxFrameBytes, entry.settings.limits.maxFrameBytes) ||
+            entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) {
+          outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
+          nextCatalog = undefined;
         }
         let encoded = JSON.stringify(outgoing) + '\n';
         if (entry.settings.mode !== 'original' &&
@@ -209,11 +217,12 @@ export async function wrap(command: string, args: string[], state = new StateSto
         if (entry.method === 'initialize' && typeof outgoing === 'object' && outgoing !== null && 'result' in outgoing) initialized = true;
         process.stdout.write(encoded);
       };
-      if (entry.settings.mode === 'original') await state.withSettingsForRelease(release);
+      const computed = await compute();
+      if (entry.settings.mode === 'original') await state.withSettingsForRelease((current) => release(current, computed));
       else {
         const deadlineAt = frame.ingressAt + entry.settings.limits.responseDeadlineMs;
         const outputReady = await waitForStdoutCapacity(deadlineAt);
-        await state.withSettingsForRelease((current) => release(current, outputReady));
+        await state.withSettingsForRelease((current) => release(current, computed, outputReady));
       }
     }
   })().catch((error: unknown) => {

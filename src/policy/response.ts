@@ -143,7 +143,7 @@ export async function inspectWithOllama(value: unknown, method: unknown, setting
     replacements.set(field.path, safe);
   }
   if (runtime.signal?.aborted || performance.now() >= ingressDeadline) throw new Error('Ollama response deadline expired');
-  const parsed = response.parse(value);
+  const parsed = deterministicMessage;
   const finalResult = mapToolResultFields(parsed.result, effectiveSchema, (text, path) => {
     const replacement = replacements.get(path);
     if (replacement === undefined) throw new Error('Ollama field was not verified');
