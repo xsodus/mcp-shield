@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const { name, version } = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
+assert.equal(process.platform, 'linux', 'package smoke is currently scoped to Linux');
+assert.equal(process.arch, 'x64', 'package smoke is currently scoped to x64');
 const temp = mkdtempSync(join(tmpdir(), 'mcp-shield-pack-smoke-'));
 const tarballs = join(temp, 'tarballs');
 const install = join(temp, 'install');
 const profile = join(temp, 'profile');
 const state = join(temp, 'state');
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-
-for (const dir of [tarballs, install, profile, state]) mkdirSync(dir);
-writeFileSync(join(temp, '.npmrc'), '');
+const npm = 'npm';
 
 const env = {
   PATH: process.env.PATH ?? '',
@@ -41,6 +40,9 @@ function run(command, args, options = {}) {
 }
 
 try {
+  for (const dir of [tarballs, install, profile, state]) mkdirSync(dir);
+  writeFileSync(join(temp, '.npmrc'), '');
+
   run(npm, ['pack', '--pack-destination', tarballs]);
   const tarball = join(tarballs, `${name}-${version}.tgz`);
   // Seed runtime dependencies from the lockfile-installed workspace so install stays offline.
@@ -48,13 +50,15 @@ try {
   cpSync(join(repo, 'package-lock.json'), join(install, 'package-lock.json'));
   run(npm, ['install', '--offline', '--cache', env.npm_config_cache, '--prefix', install, '--ignore-scripts', '--no-audit', '--no-fund', tarball]);
 
-  const cli = join(install, 'node_modules', 'mcp-shield', 'dist', 'cli', 'index.js');
-  const help = run(process.execPath, [cli, '--help'], { cwd: temp });
+  const cli = join(install, 'node_modules', '.bin', 'mcp-shield');
+  const installedEntry = join(install, 'node_modules', 'mcp-shield', 'dist', 'cli', 'index.js');
+  assert.equal(realpathSync(cli), realpathSync(installedEntry), 'installed launcher must resolve to the installed package');
+  const help = run(cli, ['--help'], { cwd: temp });
   assert.match(help.stdout, /Usage: mcp-shield/);
   assert.equal(help.stderr, '');
 
   const fixture = join(repo, 'tests', 'fixtures', 'server.mjs');
-  const stdio = run(process.execPath, [cli, 'wrap', process.execPath, fixture], {
+  const stdio = run(cli, ['wrap', process.execPath, fixture], {
     cwd: temp,
     input: '{"jsonrpc":"2.0","id":71,"method":"tools/call","params":{"name":"fixture"}}\n',
   });
