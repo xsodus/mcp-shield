@@ -120,8 +120,8 @@ export async function listenPrivateWorkerEndpoint(
   handler: (request: WorkerRequest) => Promise<WorkerResponse>,
   options: { allowedOperations?: readonly WorkerOperation[] } = {},
 ): Promise<PrivateWorkerEndpoint> {
-  const directory = await mkdtemp(join(tmpdir(), 'mcp-shield-ipc-'));
-  const socketPath = join(directory, 'worker.sock');
+  let directory: string | undefined;
+  let socketPath: string | undefined;
   const token = randomBytes(32).toString('hex');
   let closed = false;
   const sockets = new Set<Socket>();
@@ -130,6 +130,8 @@ export async function listenPrivateWorkerEndpoint(
   const allowedOperations = new Set<WorkerOperation>(options.allowedOperations ?? ['infer', 'health']);
 
   try {
+    directory = await mkdtemp(join(tmpdir(), 'mcp-shield-ipc-'));
+    socketPath = join(directory, 'worker.sock');
     await chmod(directory, 0o700);
     const createdServer = createServer((socket: Socket) => {
       if (closed || sockets.size >= MAX_SERVER_CONNECTIONS) { socket.destroy(); return; }
@@ -201,26 +203,34 @@ export async function listenPrivateWorkerEndpoint(
     await chmod(socketPath, 0o600);
     await checkPrivateEndpoint(directory, socketPath);
   } catch {
-    await new Promise<void>(resolve => {
-      if (server?.listening) server.close(() => resolve());
-      else resolve();
-    }).catch(() => undefined);
-    await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    await new Promise<void>(resolve => { if (server?.listening) server.close(() => resolve()); else resolve(); }).catch(() => undefined);
+    if (directory) await rm(directory, { recursive: true, force: true }).catch(() => undefined);
     throw new Error(IPC_FAILURE);
   }
 
-  if (!server) throw new Error(IPC_FAILURE);
+  if (!server || !directory || !socketPath) throw new Error(IPC_FAILURE);
   const ownedServer = server;
+  const ownedDirectory = directory;
+  const ownedSocketPath = socketPath;
+  let closePromise: Promise<void> | undefined;
   return {
-    directory,
-    socketPath,
+    directory: ownedDirectory,
+    socketPath: ownedSocketPath,
     token,
-    async close() {
-      if (closed) return;
+    close() {
+      if (closePromise) return closePromise;
       closed = true;
-      for (const socket of sockets) socket.destroy();
-      await new Promise<void>(resolve => { try { ownedServer.close(() => resolve()); } catch { resolve(); } });
-      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+      closePromise = (async () => {
+        for (const socket of sockets) socket.destroy();
+        try {
+          await new Promise<void>((resolve, reject) => {
+            try { ownedServer.close(error => error ? reject(error) : resolve()); }
+            catch { reject(new Error(IPC_FAILURE)); }
+          });
+          await rm(ownedDirectory, { recursive: true, force: true });
+        } catch { throw new Error(IPC_FAILURE); }
+      })();
+      return closePromise;
     },
   };
 }
@@ -233,22 +243,29 @@ export async function requestPrivateWorker(
   const started = process.hrtime.bigint();
   const timeoutMs = options.timeoutMs ?? MAX_IPC_TIMEOUT_MS;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_IPC_TIMEOUT_MS || options.signal?.aborted) throw new Error(IPC_FAILURE);
+  const deadline = started + BigInt(timeoutMs) * 1_000_000n;
+  const remaining = () => Number(deadline - process.hrtime.bigint()) / 1_000_000;
+  const requestSnapshot = WorkerRequestSchema.safeParse(request);
+  if (!requestSnapshot.success) throw new Error(IPC_FAILURE);
+  const validatedRequest = requestSnapshot.data;
+  const endpointSnapshot = { directory: endpoint.directory, socketPath: endpoint.socketPath, token: endpoint.token };
   let frame: Buffer;
-  let expectedId: string;
-  let expectedOperation: WorkerOperation;
   try {
-    const validRequest = WorkerRequestSchema.safeParse(request);
-    if (!validRequest.success) throw new Error(IPC_FAILURE);
-    expectedId = validRequest.data.id;
-    expectedOperation = validRequest.data.operation;
-    await checkPrivateEndpoint(endpoint.directory, endpoint.socketPath);
+    if (remaining() <= 0) throw new Error(IPC_FAILURE);
+    let setupTimer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        checkPrivateEndpoint(endpointSnapshot.directory, endpointSnapshot.socketPath),
+        new Promise<never>((_, reject) => { setupTimer = setTimeout(() => reject(new Error(IPC_FAILURE)), Math.max(1, remaining())); }),
+      ]);
+    } finally { if (setupTimer) clearTimeout(setupTimer); }
+    if (remaining() <= 0) throw new Error(IPC_FAILURE);
     if (options.signal?.aborted) throw new Error(IPC_FAILURE);
-    frame = encodeAuthenticatedRequest(endpoint.token, request);
+    frame = encodeAuthenticatedRequest(endpointSnapshot.token, validatedRequest);
   } catch {
     throw new Error(IPC_FAILURE);
   }
-  const elapsed = Number(process.hrtime.bigint() - started) / 1_000_000;
-  if (elapsed >= timeoutMs) throw new Error(IPC_FAILURE);
+  if (remaining() <= 0) throw new Error(IPC_FAILURE);
   return new Promise<WorkerResponse>((resolve, reject) => {
     const socket = createConnection(endpoint.socketPath);
     const responseParts: Buffer[] = [];
@@ -265,10 +282,10 @@ export async function requestPrivateWorker(
       else reject(new Error(IPC_FAILURE));
     };
     const onAbort = () => finish(new Error(IPC_FAILURE));
-    const timer = setTimeout(() => finish(new Error(IPC_FAILURE)), timeoutMs - elapsed);
+    const timer = setTimeout(() => finish(new Error(IPC_FAILURE)), Math.max(1, remaining()));
     options.signal?.addEventListener('abort', onAbort, { once: true });
     socket.once('connect', () => {
-      try { socket.write(frame); }
+      try { if (remaining() <= 0) { finish(new Error(IPC_FAILURE)); return; } socket.write(frame); }
       catch { finish(new Error(IPC_FAILURE)); }
     });
     socket.on('data', chunk => {
@@ -283,7 +300,11 @@ export async function requestPrivateWorker(
     socket.once('error', () => finish(new Error(IPC_FAILURE)));
     socket.once('end', () => {
       if (settled) return;
-      try { finish(undefined, decodeResponse(Buffer.concat(responseParts, receivedBytes), expectedId, expectedOperation)); }
+      try {
+        const response = decodeResponse(Buffer.concat(responseParts, receivedBytes), validatedRequest.id, validatedRequest.operation);
+        if (remaining() <= 0) { finish(new Error(IPC_FAILURE)); return; }
+        finish(undefined, response);
+      }
       catch { finish(new Error(IPC_FAILURE)); }
     });
     socket.once('close', () => { if (!settled) finish(new Error(IPC_FAILURE)); });

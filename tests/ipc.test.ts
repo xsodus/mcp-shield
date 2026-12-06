@@ -105,6 +105,30 @@ describe('bounded private worker IPC contract', () => {
     }
   });
 
+  it('uses a validated request snapshot across asynchronous endpoint checks', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    try {
+      const request = { version: 1 as const, id: randomUUID(), operation: 'health' as const };
+      const expectedId = request.id;
+      const pending = requestPrivateWorker(endpoint, request);
+      Object.assign(request, { id: 'mutated', operation: 'infer' });
+      await expect(pending).resolves.toEqual({ version: 1, id: expectedId, ok: true, operation: 'health', status: 'ready' });
+    } finally { await endpoint.close(); }
+  });
+
+  it('rejects a response that arrives after the absolute deadline', async () => {
+    const endpoint = await listenPrivateWorkerEndpoint(async request => {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      return { version: 1, id: request.id, ok: true, operation: 'health', status: 'ready' };
+    });
+    try {
+      await expect(requestPrivateWorker(endpoint, { version: 1, id: randomUUID(), operation: 'health' }, { timeoutMs: 5 }))
+        .rejects.toThrow('Worker IPC request failed safely.');
+    } finally { await endpoint.close(); }
+  });
+
   it('disconnects idle and partial clients during idempotent shutdown and removes the private directory', async () => {
     const endpoint = await listenPrivateWorkerEndpoint(() => new Promise(() => {}));
     const idle = createConnection(endpoint.socketPath);
@@ -113,7 +137,10 @@ describe('bounded private worker IPC contract', () => {
     partial.on('error', () => undefined);
     await Promise.all([idle, partial].map(socket => new Promise<void>(resolve => socket.once('connect', () => resolve()))));
     partial.write('{"version":1');
-    await Promise.all([endpoint.close(), endpoint.close()]);
+    const closingA = endpoint.close();
+    const closingB = endpoint.close();
+    expect(closingA).toBe(closingB);
+    await Promise.all([closingA, closingB]);
     expect(idle.destroyed).toBe(true);
     expect(partial.destroyed).toBe(true);
     await expect(lstat(endpoint.directory)).rejects.toThrow();
