@@ -1,68 +1,29 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listenPrivateWorkerEndpoint, type WorkerRequest } from '../src/inference/ipc.js';
+import { startSyntheticFixture, stopSyntheticFixture, waitForSyntheticReady } from './fixtures/synthetic-worker-lifecycle.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/synthetic-worker-child.mjs', import.meta.url));
 const children = new Set<ChildProcess>();
 const endpoints: Awaited<ReturnType<typeof listenPrivateWorkerEndpoint>>[] = [];
 
-async function waitForExit(child: ChildProcess, timeoutMs = 500): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  await new Promise<void>((resolve, reject) => {
-    const onExit = () => { clearTimeout(timer); resolve(); };
-    const timer = setTimeout(() => { child.removeListener('exit', onExit); reject(new Error('worker exit timeout')); }, timeoutMs);
-    child.once('exit', onExit);
-  });
-}
-
-async function stop(child: ChildProcess): Promise<'SIGTERM' | 'SIGKILL' | 'already-exited'> {
-  if (child.exitCode !== null || child.signalCode !== null) return 'already-exited';
-  child.kill('SIGTERM');
-  try {
-    await waitForExit(child);
-    return 'SIGTERM';
-  } catch {
-    child.kill('SIGKILL');
-    await waitForExit(child);
-    return 'SIGKILL';
-  }
-}
-
-async function launch(mode: 'ready-hold' | 'stubborn-hold' | 'exit-early' | 'bad-credential') {
+async function launch(mode: 'ready-hold' | 'stubborn-hold' | 'exit-early' | 'bad-credential' | 'no-ready', spawnChild = spawn) {
   const endpoint = await listenPrivateWorkerEndpoint((request: WorkerRequest) => Promise.resolve({
     version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
   }));
   endpoints.push(endpoint);
-  const child = spawn(process.execPath, [fixture, mode], {
-    shell: false,
-    env: { PATH: process.env.PATH ?? '' },
-    stdio: ['pipe', 'pipe', 'ignore', 'ignore'],
-  });
+  const child = await startSyntheticFixture(endpoint, mode, spawnChild);
   children.add(child);
-  child.stdin.end(JSON.stringify({ token: endpoint.token, socketPath: endpoint.socketPath }) + '\n');
   return { child, endpoint };
 }
 
-async function boundedReady(child: ChildProcess, timeoutMs = 1_000): Promise<string> {
-  let timer: NodeJS.Timeout | undefined;
-  try { return await Promise.race([
-    new Promise<string>((resolve, reject) => {
-      let output = '';
-      child.stdout?.setEncoding('utf8').on('data', (part: string) => {
-        output += part;
-        if (output.includes('READY\n')) resolve('ready');
-      });
-      child.once('exit', code => reject(new Error(`fixture exited ${code}`)));
-    }),
-    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('readiness timeout')), timeoutMs); }),
-  ]); } finally { if (timer) clearTimeout(timer); }
-}
-
 afterEach(async () => {
-  const childResults = await Promise.allSettled([...children].map(stop));
+  const childResults = await Promise.allSettled([...children].map(stopSyntheticFixture));
   children.clear();
   const endpointResults = await Promise.allSettled(endpoints.splice(0).map(endpoint => endpoint.close()));
   const failures: unknown[] = [];
@@ -73,13 +34,13 @@ afterEach(async () => {
 describe('synthetic subprocess lifecycle seam', () => {
   it('starts one fixed fixture, hands credentials over private stdin, reaches bounded readiness, and removes owned IPC', async () => {
     const { child, endpoint } = await launch('ready-hold');
-    expect(await boundedReady(child)).toBe('ready');
+    await waitForSyntheticReady(child);
     expect(child.spawnargs).toEqual([process.execPath, fixture, 'ready-hold']);
     expect(child.spawnargs.join(' ')).not.toContain(endpoint.token);
     expect(child.spawnargs.join(' ')).not.toContain(endpoint.socketPath);
     expect(child.exitCode).toBeNull();
     expect(child.signalCode).toBeNull();
-    expect(await stop(child)).toBe('SIGTERM');
+    await stopSyntheticFixture(child);
     expect(child.exitCode).toBe(0);
     children.delete(child);
     await endpoint.close();
@@ -89,16 +50,49 @@ describe('synthetic subprocess lifecycle seam', () => {
 
   it('reports startup exit before readiness and rejects an invalid private credential', async () => {
     const early = await launch('exit-early');
-    await expect(boundedReady(early.child)).rejects.toThrow('fixture exited 17');
+    await expect(waitForSyntheticReady(early.child)).rejects.toThrow('Synthetic worker readiness failed safely.');
     const invalid = await launch('bad-credential');
-    await expect(boundedReady(invalid.child)).rejects.toThrow('fixture exited');
+    await expect(waitForSyntheticReady(invalid.child)).rejects.toThrow('Synthetic worker readiness failed safely.');
   });
 
   it('escalates to SIGKILL and confirms exit when the child ignores SIGTERM', async () => {
     const { child } = await launch('stubborn-hold');
-    await boundedReady(child);
-    expect(await stop(child)).toBe('SIGKILL');
+    await waitForSyntheticReady(child);
+    await stopSyntheticFixture(child);
     expect(child.signalCode).toBe('SIGKILL');
+  });
+
+  it('rejects a non-exact readiness marker without buffering child output', async () => {
+    const { child } = await launch('no-ready');
+    await expect(waitForSyntheticReady(child)).rejects.toThrow('Synthetic worker readiness failed safely.');
+  });
+
+  it.each(['error', 'close', 'stdin-error'] as const)('fails safely before credential handoff on startup %s', async failure => {
+    const endpoint = await listenPrivateWorkerEndpoint(request => Promise.resolve({
+      version: 1, id: request.id, ok: true, operation: 'health', status: 'ready',
+    }));
+    endpoints.push(endpoint);
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn(() => true),
+    });
+    const end = vi.spyOn(child.stdin, 'end');
+    const spawnChild = (() => {
+      queueMicrotask(() => {
+        if (failure === 'error') child.emit('error', new Error(`raw diagnostic ${endpoint.token}`));
+        if (failure === 'close') child.emit('close', 127, null);
+        if (failure === 'stdin-error') child.stdin.emit('error', new Error(`raw credential ${endpoint.token}`));
+      });
+      return child as unknown as ChildProcess;
+    }) as typeof spawn;
+    const startResult = await startSyntheticFixture(endpoint, 'ready-hold', spawnChild).catch((error: unknown) => error);
+    expect(startResult).toBeInstanceOf(Error);
+    if (!(startResult instanceof Error)) throw new Error('Expected a sanitized startup failure.');
+    expect(startResult.message).toBe('Synthetic worker startup failed safely.');
+    expect(startResult.message).not.toContain(endpoint.token);
+    expect(startResult.message).not.toContain('raw diagnostic');
+    expect(startResult.message).not.toContain('raw credential');
+    expect(end).not.toHaveBeenCalled();
+    expect(child.kill).not.toHaveBeenCalled();
   });
 
   it('uses only the repository-owned fixed fixture entry point and explicit test environment', () => {
