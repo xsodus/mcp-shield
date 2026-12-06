@@ -135,7 +135,7 @@ Use `mcp-shield status --json` for the same allowlisted status projection in JSO
 
 Original remains a legacy unprotected mode outside the MVP. It is never selected automatically and never serves as a fallback.
 
-If a future workflow exposes Original, it requires explicit confirmation and a clear warning that unfiltered secrets and personal information may reach the client and its AI provider. It is not an MVP workflow.
+The existing legacy Original path requires explicit confirmation and a clear warning that unfiltered secrets and personal information may reach the client and its AI provider. It is not an MVP workflow.
 
 Protected modes fail closed when processing cannot be completed. Rules + Ollama never silently downgrades to Rules-only.
 
@@ -153,9 +153,9 @@ Status is currently the only implemented diagnostic surface; `doctor` and `logs`
 | --- | --- |
 | A server is missing or coverage is partial | Check that the server is configured as local STDIO and that you selected it during setup. Remote MCP entries remain outside coverage. |
 | A server is wrapped but has no observed connection | Restart the client, make a tool call on that server, and check status again. |
-| The client reports a blocked response | Check the reason in the log. For an unsupported or oversized response, request a smaller result or a supported text or structured format from the tool. For a credential block, remove the credential from the upstream data. |
+| The client reports a blocked response | After protection is implemented, inspect the sanitized reason and request a smaller result or supported text/structured format. For a credential block, remove the credential from the upstream data. |
 | Ollama is unavailable or returns invalid findings | Keep the response blocked, verify the loopback-only Ollama endpoint and bounded request settings, and retry explicitly. There is no silent rules-only downgrade. |
-| An unavailable planned workflow is requested | Use the implemented `mcp-shield status` projection; setup, policy, logs, doctor, and model lifecycle workflows remain planned. |
+| An unavailable planned workflow is requested | Use the implemented `mcp-shield status` projection. Specifically, `policy status`, `doctor`, and logs are not supported; future setup and model lifecycle workflows are planned. |
 
 ### Restore client settings and uninstall
 
