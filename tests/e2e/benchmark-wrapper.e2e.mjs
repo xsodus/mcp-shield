@@ -8,6 +8,9 @@ test('paired built-policy benchmark is fixture-only and bounded', () => {
   const report = JSON.parse(run.stdout);
   assert.equal(report.fixtureOnly, true);
   assert.equal(report.modelAccuracy, false);
-  assert.ok(report.modes['rules-only'].cold.p50WallMs >= 0);
-  assert.ok(report.modes['rules+ollama-fixture'].warm.p95WallMs >= 0);
+  assert.ok(report.modes['rules-only'].first.p50WallMs >= 0);
+  assert.ok(report.modes['rules+ollama-fixture'].repeat.p95WallMs >= 0);
+  assert.equal(report.modes['rules-only'].credentialSpanMetrics.status, 'not-computed');
+  assert.equal(report.coverage.unsupportedByLanguage.en.count, 22);
+  assert.equal(report.scope.execution.includes('no network'), true);
 });
