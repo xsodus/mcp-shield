@@ -12,7 +12,8 @@ change host security settings to make a probe pass.
 git clone https://github.com/xsodus/mcp-shield.git
 cd mcp-shield
 git fetch origin main
-git switch --detach 89745de23595600ae2a21312d0d423c5f0492a46
+git switch --detach origin/main
+git rev-parse HEAD
 node --version
 npm --version
 npm run check:worker-confinement
@@ -20,7 +21,7 @@ preflight_exit=$?
 printf 'Preflight exit code: %s\n' "$preflight_exit"
 ```
 
-Confirm `node --version` reports `v24.x`. The preflight command is expected to
+Record the full commit SHA printed by `git rev-parse HEAD` in the report. Confirm `node --version` reports `v24.x`. The preflight command is expected to
 exit **1** and report `result: BLOCKED` on every run. That is its fail-closed
 contract; it never authorizes worker startup. Record the exact output and exit
 code using the sanitized template below. Run it only on the intended disposable
@@ -55,7 +56,7 @@ expected single-UID user mapping. Under Bubblewrap it parses mountinfo and
 requires exactly one `/` mount entry with `ro` before attempting a disposable
 root write. Missing, malformed, or duplicate root entries skip the write. It
 also checks that `/tmp` is a writable tmpfs and verifies the exact probe
-environment allowlist.
+environment allowlist, including a fixed `PWD=/`.
 
 Probe processes use an isolated process group and a three-second hard `SIGKILL`
 deadline. On timeout the supervisor kills the process and its group, then

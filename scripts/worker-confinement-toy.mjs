@@ -60,9 +60,9 @@ function bubblewrapCheck() {
     }
   }
   if (!scratchCleanupSucceeded) return false;
-  return Object.keys(process.env).sort().join(',') === [
+  return process.env.PWD === '/' && Object.keys(process.env).sort().join(',') === [
     'LANG', 'LC_ALL', 'MCP_PREFLIGHT_MNT_NS', 'MCP_PREFLIGHT_NET_NS',
-    'MCP_PREFLIGHT_PID_NS', 'MCP_PREFLIGHT_UID', 'MCP_PREFLIGHT_USER_NS', 'PATH',
+    'MCP_PREFLIGHT_PID_NS', 'MCP_PREFLIGHT_UID', 'MCP_PREFLIGHT_USER_NS', 'PATH', 'PWD',
   ].sort().join(',');
 }
 

@@ -98,7 +98,8 @@ const bubblewrap = findExecutable('bwrap');
 report(
   'bubblewrap_behavior_probe',
   canRunNamespaceProbes && (await runBounded(bubblewrap, [
-    '--unshare-user', '--unshare-net', '--unshare-pid', '--unshare-uts',
+    '--unshare-user', '--uid', '0', '--gid', '0', '--chdir', '/',
+    '--unshare-net', '--unshare-pid', '--unshare-uts',
     '--unshare-ipc', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
     '--tmpfs', '/tmp', '--die-with-parent', '--cap-drop', 'ALL',
     '--', interpreter, toy, 'bubblewrap',
