@@ -10,15 +10,34 @@ export type SyntheticRecoveryJournal = {
 };
 
 export type RecoveryRefusal = 'missing-journal' | 'missing-state' | 'ambiguous-journal' | 'invalid-current';
+export type JsonRecoverySafeSummary =
+  | { status: 'refused'; reason: RecoveryRefusal }
+  | { status: 'planned'; results: BatchRestoreResult['results']; counts: BatchRestoreResult['counts'] };
+
 export type JsonRecoveryDecision =
   | { status: 'refused'; reason: RecoveryRefusal }
-  | { status: 'ready'; candidate: JsonObject; results: BatchRestoreResult['results']; counts: BatchRestoreResult['counts'] };
+  | {
+    /** A decision was computed; this does not authorize applying the plan. */
+    status: 'planned';
+    /**
+     * Full config data retained for private in-memory use. Never log, serialize,
+     * display, or include this candidate in diagnostics. This property is
+     * non-enumerable to keep ordinary object/JSON logging on the safe summary.
+     */
+    privateCandidate: JsonObject;
+    /** Fixed ordinal/status/count projection suitable for diagnostics. */
+    safeSummary: Extract<JsonRecoverySafeSummary, { status: 'planned' }>;
+  };
 
 /**
  * Decide how an in-memory synthetic batch should roll back after interruption.
  * Entries still at the recorded expected value are eligible; entries already
  * at their original value are no-ops; any other value is preserved as a
- * conflict. This function neither reads nor writes files or journal storage.
+ * conflict. `planned` means only that a candidate was computed: conflicts may
+ * remain, and this is not approval to apply. The full candidate is private
+ * in-memory data and must never be logged, serialized or displayed. Use
+ * `toSafeJsonRecoverySummary` for diagnostics. This function does not read or
+ * write files or journal storage.
  */
 export function decideJsonMcpRecovery(journal: unknown, current: JsonObject): JsonRecoveryDecision {
   if (journal === undefined || journal === null) return { status: 'refused', reason: 'missing-journal' };
@@ -56,10 +75,40 @@ export function decideJsonMcpRecovery(journal: unknown, current: JsonObject): Js
 
   try {
     const planned = planJsonMcpServerRestoreBatch(entries, original, expected, current);
-    return { status: 'ready', candidate: planned.servers, results: planned.results, counts: planned.counts };
+    return createPlan(planned.servers, planned.results, planned.counts);
   } catch {
     return { status: 'refused', reason: 'invalid-current' };
   }
+}
+
+/** Return the only supported diagnostic projection of a recovery decision. */
+export function toSafeJsonRecoverySummary(decision: JsonRecoveryDecision): JsonRecoverySafeSummary {
+  if (decision.status === 'refused') return { status: 'refused', reason: decision.reason };
+  return {
+    status: 'planned',
+    results: decision.safeSummary.results.map(({ ordinal, status }) => ({ ordinal, status })),
+    counts: { ...decision.safeSummary.counts },
+  };
+}
+
+function createPlan(
+  candidate: JsonObject,
+  results: BatchRestoreResult['results'],
+  counts: BatchRestoreResult['counts'],
+): JsonRecoveryDecision {
+  const safeSummary = Object.freeze({
+    status: 'planned' as const,
+    results: results.map(({ ordinal, status }) => Object.freeze({ ordinal, status })),
+    counts: Object.freeze({ ...counts }),
+  });
+  const plan = { status: 'planned' as const, safeSummary };
+  Object.defineProperty(plan, 'privateCandidate', {
+    value: candidate,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
+  return plan as JsonRecoveryDecision;
 }
 
 function validSnapshot(value: unknown): value is Snapshot {

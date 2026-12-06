@@ -125,7 +125,7 @@ Start with `mcp-shield doctor` and `mcp-shield logs --tail 10`.
 
 ### Restore client settings and uninstall
 
-Transactional setup and restore are not implemented yet. The current restore work includes a read-only, in-memory planner and recovery decision helper for synthetic JSON only. The recovery helper can classify an interrupted batch from a supplied synthetic journal snapshot and current in-memory entries; it does not persist or load journals, discover or read client configs, write files, create backups, or apply changes. It reports ordinal statuses and fixed counts. Run the fixtures with `npm run build && npm run manual:restore-preview && npm run manual:recovery-decision`. I02 remains open.
+Transactional setup and restore are not implemented yet. The current restore work includes a read-only, in-memory planner and recovery decision helper for synthetic JSON only. The recovery helper can classify an interrupted batch from a supplied synthetic journal snapshot and current in-memory entries; it does not persist or load journals, discover or read client configs, write files, create backups, or apply changes. Its `planned` result means only that a candidate was computed; conflicts may remain, and it is not approval to apply. The full candidate is private in-memory config data and must never be logged, serialized, displayed, or included in diagnostics. Use the safe projection, which contains only ordinals, statuses, counts, or fixed refusal codes. Run the fixtures with `npm run build && npm run manual:restore-preview && npm run manual:recovery-decision`. I02 remains open.
 
 ```sh
 # Planned interface; not currently available
