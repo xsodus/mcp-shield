@@ -4,6 +4,8 @@ MCP Shield is a CLI project for protecting credentials in responses from local M
 
 **Project status.** The CLI package and development checks are scaffolded; protection and client integration are not implemented. Follow the [action plan](MCP_SHIELD_ACTION_PLAN.md) for progress. Linux x64 with CPU inference is the first validation target.
 
+The repository includes a Linux x64 package smoke check for the built CLI. It packs the build, installs the tarball into a temporary prefix using the lockfile-pinned dependencies already installed in the workspace, resolves the temporary prefix's `node_modules/.bin/mcp-shield` launcher to the installed package, and invokes that launcher for help and a synthetic STDIO tool call. The fixture call is blocked while no qualified detector is available. This smoke does not claim support or verification on other platforms, and does not verify setup, restore, native model loading, inference quality, or worker isolation. Production confinement is still unverified; no Local LLM performance has been measured. Slack STDIO acceptance is waiting for an approved sandbox channel. HTTP MCP is outside the protected boundary and is not protected.
+
 ## Privacy modes
 
 - **Secrets Only** is the planned default. It scans wrapped responses locally, redacts detected API keys and tokens, and blocks detected passwords, private keys, or responses it cannot safely process. It can miss secrets and leaves personal information visible.
@@ -167,6 +169,7 @@ npm run typecheck
 npm test
 npm run build
 npm run test:e2e
+npm run test:pack-smoke
 ```
 
-Build before running end-to-end tests because they invoke the compiled CLI. Use disposable client profiles and synthetic data. The fixture suite is designed to run without real client accounts or model downloads. The release checklist also requires packaged CLI checks, live client acceptance, and real worker isolation and model benchmarks on a supported Linux host.
+Build before running end-to-end tests and the package smoke check because they invoke the compiled CLI. `npm run test:pack-smoke` packs the current build, installs it in a disposable prefix, and exercises the installed CLI with a synthetic STDIO fixture. It uses no client accounts, model downloads, or credentials. This smoke check is narrower than the release checklist, which also requires setup/restore checks, live client acceptance, real worker isolation, and model benchmarks on a supported Linux host.
