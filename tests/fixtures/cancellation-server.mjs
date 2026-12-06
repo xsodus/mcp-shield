@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { writeFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 
 const cancellationMarker = process.argv[2];
 const scenario = process.argv[3] ?? 'cancel-first';
@@ -12,7 +13,7 @@ function emit(frame, afterWrite) {
 function sendResponses() {
   if (finished || !first || !second) return;
   finished = true;
-  if (scenario === 'invalid-correlated') {
+  if (scenario === 'invalid-correlated' || scenario === 'race-invalid') {
     emit({ jsonrpc: '2.0', id: first.id, result: { content: [{ type: 'text', text: 'SYNTHETIC_SECRET unsupported envelope' }] }, unexpected: 'synthetic private detail' }, () => {
       writeFile(`${cancellationMarker}.response-written`, String(first.id)).catch(() => {});
       emit({ jsonrpc: '2.0', id: second.id, result: { content: [{ type: 'text', text: 'Mali Example unrelated success' }] } });
@@ -25,9 +26,8 @@ function sendResponses() {
       { jsonrpc: '2.0', id: first.id, result: { content: [{ type: 'text', text: 'late response after invalid frame' }] } },
       { jsonrpc: '2.0', id: second.id, result: { content: [{ type: 'text', text: 'unrelated pending response' }] } },
     ];
-    process.stdout.write(`${frames.map(frame => JSON.stringify(frame)).join('\n')}\n`, () => {
-      writeFile(`${cancellationMarker}.invalid-and-late-written`, 'written').catch(() => {});
-    });
+    writeFileSync(`${cancellationMarker}.invalid-and-late-written`, 'sending invalid then valid frames');
+    process.stdout.write(`${frames.map(frame => JSON.stringify(frame)).join('\n')}\n`);
     return;
   }
   if (scenario === 'server-request') {
@@ -49,5 +49,5 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (message.method !== 'tools/call') continue;
   if (message.id === 101) first = message;
   else if (message.id === 202) second = message;
-  if (scenario === 'race' || scenario === 'invalid-correlated') sendResponses();
+  if (scenario === 'race' || scenario === 'invalid-correlated' || scenario === 'race-invalid') sendResponses();
 }

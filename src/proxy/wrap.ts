@@ -190,6 +190,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
           encoded = JSON.stringify(outgoing) + '\n';
         }
         if (pending.get(key) !== entry) return;
+        if (entry.cancelled && !responseEnvelopeValid) throw new Error('Invalid response for cancelled request');
         if (entry.cancelled && responseEnvelopeValid) { pending.delete(key); return; }
         pending.delete(key);
         if (nextCatalog) {

@@ -148,6 +148,32 @@ try {
   await rm(raceState, { recursive: true, force: true });
 }
 
+const invalidRaceState = await mkdtemp(join(tmpdir(), 'shield-cancel-invalid-race-'));
+const invalidRaceCancel = join(invalidRaceState, 'cancel-forwarded');
+const invalidRaceEntered = join(invalidRaceState, 'release-entered');
+const invalidRaceGate = join(invalidRaceState, 'release-gate');
+const invalidRace = spawn(process.execPath, [
+  '--import', './tests/fixtures/install-detector.mjs', 'tests/fixtures/gated-cancellation-wrapper.mjs',
+  invalidRaceState, invalidRaceCancel, invalidRaceEntered, invalidRaceGate, 'race-invalid',
+], { stdio: ['pipe', 'pipe', 'pipe'] });
+const waitForInvalidRaceClose = observeClose(invalidRace);
+let invalidRaceStdout = '';
+invalidRace.stdout.setEncoding('utf8').on('data', chunk => { invalidRaceStdout += chunk; });
+try {
+  invalidRace.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 101, method: 'tools/call', params: { name: 'malformed' } })}\n`);
+  invalidRace.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 202, method: 'tools/call', params: { name: 'unrelated' } })}\n`);
+  await waitForFile(invalidRaceEntered, 'malformed response release barrier');
+  invalidRace.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 101 } })}\n`);
+  await waitForFile(invalidRaceCancel, 'cancellation during malformed response release');
+  await writeFile(invalidRaceGate, 'release');
+  const exit = await waitForInvalidRaceClose();
+  assert.notEqual(exit.code, 0, 'cancellation during malformed response release retired the ID');
+  assert.equal(invalidRaceStdout, '', 'malformed cancelled response escaped during release');
+} finally {
+  if (invalidRace.exitCode === null) invalidRace.kill('SIGKILL');
+  await rm(invalidRaceState, { recursive: true, force: true });
+}
+
 const malformedState = await mkdtemp(join(tmpdir(), 'shield-cancel-malformed-'));
 const malformedMarker = join(malformedState, 'cancel-forwarded');
 const malformed = spawn(process.execPath, [
@@ -172,4 +198,4 @@ try {
   await rm(malformedState, { recursive: true, force: true });
 }
 
-process.stdout.write('PASS: built CLI suppressed late cancellation payloads, returned a generic error for a malformed correlated response while preserving an unrelated request, and passed cancelled-envelope, release-race, and malformed request checks.\n');
+process.stdout.write('PASS: built CLI suppressed late cancellation payloads, returned a generic error for a malformed correlated response while preserving an unrelated request, and passed cancelled-envelope, both release-race orderings, and malformed request checks.\n');
