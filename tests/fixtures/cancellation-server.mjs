@@ -19,6 +19,17 @@ function sendResponses() {
     });
     return;
   }
+  if (scenario === 'cancelled-invalid') {
+    const frames = [
+      { jsonrpc: '2.0', id: first.id, result: { content: [] }, unexpected: 'malformed cancelled response' },
+      { jsonrpc: '2.0', id: first.id, result: { content: [{ type: 'text', text: 'late response after invalid frame' }] } },
+      { jsonrpc: '2.0', id: second.id, result: { content: [{ type: 'text', text: 'unrelated pending response' }] } },
+    ];
+    process.stdout.write(`${frames.map(frame => JSON.stringify(frame)).join('\n')}\n`, () => {
+      writeFile(`${cancellationMarker}.invalid-and-late-written`, 'written').catch(() => {});
+    });
+    return;
+  }
   if (scenario === 'server-request') {
     emit({ jsonrpc: '2.0', id: first.id, method: 'sampling/createMessage', params: { messages: [] } });
     return;

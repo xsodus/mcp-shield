@@ -157,7 +157,11 @@ export async function wrap(command: string, args: string[], state = new StateSto
       const responseEnvelopeValid = isResponseFor(value, entry.id);
       // A cancellation request does not prove that the upstream stopped. Keep
       // the ID pending until its frame arrives, then discard the late payload.
-      if (entry.cancelled && responseEnvelopeValid) { pending.delete(key); continue; }
+      if (entry.cancelled) {
+        if (!responseEnvelopeValid) throw new Error('Invalid response for cancelled request');
+        pending.delete(key);
+        continue;
+      }
       const release = (current: Settings, outputReady = true): void => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;

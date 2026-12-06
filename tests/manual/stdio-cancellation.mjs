@@ -93,6 +93,27 @@ try {
   await rm(invalidState, { recursive: true, force: true });
 }
 
+const cancelledInvalidState = await mkdtemp(join(tmpdir(), 'shield-cancelled-invalid-'));
+const cancelledInvalidMarker = join(cancelledInvalidState, 'cancel-forwarded');
+const cancelledInvalid = spawn(process.execPath, [
+  'dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/cancellation-server.mjs', cancelledInvalidMarker, 'cancelled-invalid',
+], { env: { ...process.env, MCP_SHIELD_STATE_DIR: cancelledInvalidState }, stdio: ['pipe', 'pipe', 'pipe'] });
+const waitForCancelledInvalidClose = observeClose(cancelledInvalid);
+let cancelledInvalidStdout = '';
+cancelledInvalid.stdout.setEncoding('utf8').on('data', chunk => { cancelledInvalidStdout += chunk; });
+try {
+  cancelledInvalid.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 101, method: 'tools/call', params: { name: 'cancelled' } })}\n`);
+  cancelledInvalid.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 202, method: 'tools/call', params: { name: 'unrelated' } })}\n`);
+  cancelledInvalid.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 101 } })}\n`);
+  await waitForFile(`${cancelledInvalidMarker}.invalid-and-late-written`, 'malformed and subsequent response frames for cancelled ID');
+  const exit = await waitForCancelledInvalidClose();
+  assert.notEqual(exit.code, 0, 'malformed response silently retired a cancelled ID');
+  assert.equal(cancelledInvalidStdout, '', 'cancelled invalid response or later frame reached the client');
+} finally {
+  if (cancelledInvalid.exitCode === null) cancelledInvalid.kill('SIGKILL');
+  await rm(cancelledInvalidState, { recursive: true, force: true });
+}
+
 const raceState = await mkdtemp(join(tmpdir(), 'shield-cancel-race-'));
 const raceCancel = join(raceState, 'cancel-forwarded');
 const releaseEntered = join(raceState, 'release-entered');
@@ -151,4 +172,4 @@ try {
   await rm(malformedState, { recursive: true, force: true });
 }
 
-process.stdout.write('PASS: built CLI suppressed late cancellation payloads, returned a generic error for a malformed correlated response while preserving an unrelated request, and passed release-race and malformed request checks.\n');
+process.stdout.write('PASS: built CLI suppressed late cancellation payloads, returned a generic error for a malformed correlated response while preserving an unrelated request, and passed cancelled-envelope, release-race, and malformed request checks.\n');
