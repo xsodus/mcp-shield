@@ -35,10 +35,7 @@ program.command('status')
 program.command('policy').command('use').argument('<mode>').action(async (mode: string) => {
   if (mode === 'rules-only') {
     try {
-      await new StateStore().updateSettings((settings) => {
-        delete settings.originalConfirmed;
-        return { ...settings, mode: 'rules-only' };
-      });
+      await new StateStore().activateRulesOnly();
     } catch {
       process.stderr.write('Could not activate Rules-only.\n');
       process.exitCode = 1;

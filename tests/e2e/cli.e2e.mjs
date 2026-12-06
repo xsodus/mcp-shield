@@ -87,10 +87,54 @@ test('Rules-only blocks a deterministic credential and never releases raw conten
   assert.doesNotMatch(result.stdout, /fixture-only/);
 });
 
-test('legacy Secrets Only state is rejected instead of treated as protected', () => {
+test('Rules-only redacts a known signature across UTF-16 text and schema-bound fields', async () => {
+  const state = join(profile, 'rules-signature');
+  const input = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fixture', arguments: {} } },
+  ].map((frame) => JSON.stringify(frame)).join('\n') + '\n';
+  const child = spawn(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/rules-signature-server.mjs'], {
+    env: { ...process.env, MCP_SHIELD_STATE_DIR: state },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+  const lines = [];
+  const next = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out waiting for synthetic redaction frame')), 5000);
+    const check = () => {
+      const newline = stdout.indexOf('\n');
+      if (newline < 0) return setTimeout(check, 5);
+      const line = stdout.slice(0, newline); stdout = stdout.slice(newline + 1); clearTimeout(timer); resolve(JSON.parse(line));
+    };
+    check();
+  });
+  child.stdin.write(input.split('\n')[0] + '\n'); lines.push(await next());
+  child.stdin.write(input.split('\n')[1] + '\n'); lines.push(await next());
+  child.stdin.write(input.split('\n')[2] + '\n'); lines.push(await next());
+  child.stdin.end();
+  const exit = await new Promise((resolve) => child.once('close', resolve));
+  assert.equal(exit, 0);
+  assert.equal(stderr, '');
+  assert.equal(lines.length, 3);
+  assert.deepEqual(lines[2], {
+    jsonrpc: '2.0', id: 3,
+    result: { content: [{ type: 'text', text: '🐘 [REDACTED]' }], structuredContent: { note: 'prefix [REDACTED]' } },
+  });
+  assert.doesNotMatch(JSON.stringify(lines), /npm_SYNTHETICTOKEN1234567890/);
+});
+
+test('legacy Secrets Only state fails closed until explicit Rules-only migration', () => {
   const state = join(profile, 'legacy-secrets-only');
   mkdirSync(state);
-  writeFileSync(join(state, 'settings.json'), JSON.stringify({ version: 1, mode: 'secrets-only', originalConfirmed: false }));
+  const legacy = { version: 1, mode: 'secrets-only', activeModel: 'retired-synthetic-model', limits: {
+    contextTokens: 4096, targetTokens: 2048, overlapTokens: 256, outputReserveTokens: 1024,
+    safetyReserveTokens: 512, maxActiveInference: 1, maxWaitingResponses: 8, idleTimeoutMs: 300000,
+    chunkDeadlineMs: 10000, responseDeadlineMs: 60000, maxFrameBytes: 1048576, maxResponseTokens: 50000,
+  } };
+  writeFileSync(join(state, 'settings.json'), JSON.stringify(legacy));
   const result = spawnSync(process.execPath, ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs'], {
     input: '{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n', encoding: 'utf8',
     env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
@@ -98,6 +142,15 @@ test('legacy Secrets Only state is rejected instead of treated as protected', ()
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Invalid settings\.json/);
+  const migrate = spawnSync(process.execPath, ['dist/cli/index.js', 'policy', 'use', 'rules-only'], {
+    input: '', encoding: 'utf8', env: { ...process.env, MCP_SHIELD_STATE_DIR: state }, timeout: 5000,
+  });
+  assert.equal(migrate.status, 0);
+  assert.equal(migrate.stderr, '');
+  const migrated = JSON.parse(readFileSync(join(state, 'settings.json'), 'utf8'));
+  assert.equal(migrated.mode, 'rules-only');
+  assert.equal(migrated.activeModel, null);
+  assert.equal(Object.hasOwn(migrated, 'originalConfirmed'), false);
 });
 
 test('wrapper stops if settings become corrupt before a response', async () => {

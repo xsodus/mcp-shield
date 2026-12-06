@@ -127,6 +127,39 @@ export class StateStore {
       return next;
     });
   }
+
+  /** Activate the current Rules-only mode, explicitly migrating the retired Secrets-only record. */
+  async activateRulesOnly(): Promise<Settings> {
+    return this.locked('settings', async () => {
+      let raw: string;
+      try { raw = await readFile(join(this.directory, 'settings.json'), 'utf8'); }
+      catch (error) {
+        if (!isMissing(error)) throw new StateError('Cannot read settings.json; check state directory permissions.');
+        const next = structuredClone(defaultSettings);
+        await this.writeAtomic('settings.json', next);
+        return next;
+      }
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw) as unknown; }
+      catch { throw new StateError('Invalid settings.json; forwarding must remain disabled. Restore a valid backup or move the file aside and reconfigure.'); }
+      const current = settingsSchema.safeParse(parsed);
+      if (current.success) {
+        const next = { ...current.data, mode: 'rules-only' as const };
+        delete next.originalConfirmed;
+        await this.writeAtomic('settings.json', next);
+        return next;
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) ||
+          (parsed as Record<string, unknown>).mode !== 'secrets-only' ||
+          Object.hasOwn(parsed, 'originalConfirmed')) {
+        throw new StateError('Invalid settings.json; forwarding must remain disabled. Restore a valid backup or move the file aside and reconfigure.');
+      }
+      const legacy = parsed as Record<string, unknown>;
+      const next = settingsSchema.parse({ ...legacy, mode: 'rules-only', activeModel: null });
+      await this.writeAtomic('settings.json', next);
+      return next;
+    });
+  }
   async updateModels(change: (current: ModelRegistry) => ModelRegistry): Promise<ModelRegistry> {
     return this.locked('models', async () => {
       const next = modelRegistrySchema.parse(change(await this.readModels()));

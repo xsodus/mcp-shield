@@ -34,6 +34,26 @@ test('SDK negotiates, discovers and calls a text tool through the built CLI', as
   }
 });
 
+test('SDK receives deterministic redaction for a known synthetic signature', async () => {
+  const state = await mkdtemp(join(tmpdir(), 'shield-sdk-rules-'));
+  const client = new Client({ name: 'rules-fixture-client', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: ['dist/cli/index.js', 'wrap', process.execPath, 'tests/fixtures/server.mjs', '--structured', '--rules-token'],
+      env: { MCP_SHIELD_STATE_DIR: state },
+    }));
+    await client.listTools();
+    const result = await client.callTool({ name: 'fixture', arguments: {} });
+    assert.deepEqual(result.content, [{ type: 'text', text: 'Mali Example ส่ง [REDACTED] แล้ว' }]);
+    assert.deepEqual(result.structuredContent, { record: { note: '🐘 Mali [REDACTED]' } });
+    assert.doesNotMatch(JSON.stringify(result), /npm_SYNTHETICTOKEN1234567890/);
+  } finally {
+    await client.close();
+    await rm(state, { recursive: true, force: true });
+  }
+});
+
 test('unsupported protocol fields, sensitive identifiers and an unavailable detector block the complete frame', async () => {
   const state = await mkdtemp(join(tmpdir(), 'shield-matrix-'));
   const raw = 'SYNTHETIC_SECRET';
