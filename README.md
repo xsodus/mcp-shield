@@ -139,6 +139,18 @@ npm uninstall -g mcp-shield
 
 ## Develop
 
+### Preview one JSON MCP config file
+
+The read-only preview accepts one explicit local JSON file path:
+
+```sh
+mcp-shield preview ./project/.mcp.json
+```
+
+It reads only a regular file of at most 1 MiB, refuses a final-component symlink, and emits only a JSON array of one-based ordinals and transport classes. It does not discover config files, expand globs, read stdin, follow URLs, connect to servers, or write/migrate configuration. Quote shell metacharacters when you intend them to be literal path characters. The recognized layout is a top-level `mcpServers` object; entries with a command and no URL are classified `local-stdio`, documented remote types are `remote-unsupported`, and unknown or conflicting entries are `unsupported`. Unknown layouts fail with one fixed generic error.
+
+The loader depends on runtime `O_NOFOLLOW` and `O_NONBLOCK` filesystem flags. The documented and tested target for this slice is Linux x64 with Node 24; platforms without those flags fail closed. The path is opened once and read through that handle, capped at 1 MiB plus one detection byte. This is a preview only: it does not establish client version, scope, precedence, approvals, or effective server availability. In particular, Claude Code's project-nested entries in `~/.claude.json` need an explicit project-selection design and are unsupported here.
+
 Read the [action plan](MCP_SHIELD_ACTION_PLAN.md) for task order and acceptance criteria. Agents should start with [AGENT.md](AGENT.md).
 
 For the bounded Linux x64 worker capability check and its fail-closed result, see the [worker confinement preflight runbook](docs/worker-confinement-preflight.md).
