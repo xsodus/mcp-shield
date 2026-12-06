@@ -1,33 +1,73 @@
 #!/usr/bin/env node
 
-// Capability preflight only. Never starts a worker or runs an unconfined fallback.
+// Capability preflight only. It never starts the MCP Shield worker or has an
+// unconfined fallback. Child processes execute only the repository-owned toy.
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, readFileSync } from 'node:fs';
-import { platform, arch } from 'node:os';
+import { accessSync, constants, readFileSync, readlinkSync, statSync } from 'node:fs';
+import { arch, platform } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const timeout = 3000;
-const maxBuffer = 1024;
 const env = { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' };
+const toy = fileURLToPath(new URL('./worker-confinement-toy.mjs', import.meta.url));
+const currentIds = process.getuid?.() === undefined || process.geteuid?.() === undefined
+  ? undefined
+  : { uid: process.getuid(), euid: process.geteuid() };
+const linuxX64 = platform() === 'linux' && arch() === 'x64';
 
-function available(executable) {
+function report(name, value) {
+  process.stdout.write(`${name}: ${value}\n`);
+}
+
+function findExecutable(name) {
   for (const directory of ['/usr/bin', '/bin']) {
     try {
-      accessSync(`${directory}/${executable}`, constants.X_OK);
-      return `${directory}/${executable}`;
+      const path = `${directory}/${name}`;
+      accessSync(path, constants.X_OK);
+      const mode = statSync(path).mode;
+      if ((mode & 0o6000) !== 0) return undefined;
+      return path;
     } catch {
-      // Continue through this fixed, bounded search list.
+      // Continue through this fixed search list without exposing host paths.
     }
   }
   return undefined;
 }
 
-function run(executable, args) {
+function safeToProbe() {
+  if (!linuxX64 || currentIds === undefined || currentIds.uid === 0
+    || currentIds.uid !== currentIds.euid) return false;
+  try {
+    const interpreterMode = statSync(process.execPath).mode;
+    return (interpreterMode & 0o6000) === 0;
+  } catch {
+    return false;
+  }
+}
+
+function namespaceEnvironment() {
+  try {
+    return {
+      ...env,
+      MCP_PREFLIGHT_UID: String(currentIds.uid),
+      MCP_PREFLIGHT_USER_NS: readlinkSync('/proc/self/ns/user'),
+      MCP_PREFLIGHT_NET_NS: readlinkSync('/proc/self/ns/net'),
+      MCP_PREFLIGHT_MNT_NS: readlinkSync('/proc/self/ns/mnt'),
+      MCP_PREFLIGHT_PID_NS: readlinkSync('/proc/self/ns/pid'),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function run(executable, args, childEnv) {
+  if (executable === undefined || childEnv === undefined) return false;
   try {
     const result = spawnSync(executable, args, {
-      env,
+      env: childEnv,
       stdio: 'ignore',
       timeout,
-      maxBuffer,
+      maxBuffer: 1024,
       shell: false,
     });
     return result.status === 0 && !result.error;
@@ -36,52 +76,49 @@ function run(executable, args) {
   }
 }
 
-function report(name, ok) {
-  process.stdout.write(`${name}: ${ok ? 'AVAILABLE' : 'UNAVAILABLE'}\n`);
-}
-
-const linuxX64 = platform() === 'linux' && arch() === 'x64';
-report('host_linux_x64', linuxX64);
-
-const unshare = available('unshare');
+report('host_linux_x64', linuxX64 ? 'AVAILABLE' : 'UNAVAILABLE');
+const safe = safeToProbe();
+report('non_privileged_probe_context', safe ? 'AVAILABLE' : 'UNAVAILABLE');
+const childEnv = safe ? namespaceEnvironment() : undefined;
+const interpreter = process.execPath;
+const userNs = findExecutable('unshare');
 report(
-  'user_net_mount_pid_namespaces',
-  linuxX64 && unshare !== undefined && run(unshare, [
+  'namespace_behavior_probe',
+  run(userNs, [
     '--user', '--map-root-user', '--net', '--mount', '--pid', '--fork',
-    '--mount-proc', '/usr/bin/true',
-  ]),
+    '--mount-proc', '--', interpreter, toy, 'namespaces',
+  ], childEnv) ? 'PASS' : 'UNAVAILABLE',
 );
 
-const bwrap = available('bwrap');
+const bubblewrap = findExecutable('bwrap');
 report(
-  'bubblewrap_readonly_root_private_scratch_namespaces',
-  linuxX64 && bwrap !== undefined && run(bwrap, [
+  'bubblewrap_behavior_probe',
+  run(bubblewrap, [
     '--unshare-user', '--unshare-net', '--unshare-pid', '--unshare-uts',
     '--unshare-ipc', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
     '--tmpfs', '/tmp', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
-    '--', '/usr/bin/true',
-  ]),
+    '--', interpreter, toy, 'bubblewrap',
+  ], childEnv) ? 'PASS' : 'UNAVAILABLE',
 );
 
-let seccomp = false;
+let seccompPresent = false;
 try {
-  seccomp = readFileSync('/proc/sys/kernel/seccomp/actions_avail', 'utf8')
+  seccompPresent = readFileSync('/proc/sys/kernel/seccomp/actions_avail', 'utf8')
     .trim().split(/\s+/).includes('kill_process');
 } catch {
-  // A missing or unreadable kernel interface is an unavailable capability.
+  // Missing or unreadable interfaces are reported as unavailable.
 }
-report('seccomp_kernel_interface', linuxX64 && seccomp);
+report('seccomp_kernel_interface_present', linuxX64 && seccompPresent ? 'PRESENT' : 'ABSENT');
 
-let cgroupMemory = false;
+let cgroupMemoryPresent = false;
 try {
-  const controllers = readFileSync('/sys/fs/cgroup/cgroup.controllers', 'utf8')
-    .trim().split(/\s+/);
-  cgroupMemory = controllers.includes('memory');
+  cgroupMemoryPresent = readFileSync('/sys/fs/cgroup/cgroup.controllers', 'utf8')
+    .trim().split(/\s+/).includes('memory');
 } catch {
-  // A missing or unreadable controller list is an unavailable capability.
+  // Missing or unreadable interfaces are reported as unavailable.
 }
-report('cgroup_v2_memory_controller', linuxX64 && cgroupMemory);
+report('cgroup_v2_memory_controller_present', linuxX64 && cgroupMemoryPresent ? 'PRESENT' : 'ABSENT');
 
-process.stdout.write('worker_launcher_and_required_controls: NOT_VERIFIED\n');
-process.stdout.write('result: BLOCKED (preflight never authorizes worker startup)\n');
+report('worker_launcher_and_required_controls', 'NOT_VERIFIED');
+report('result', 'BLOCKED (preflight never authorizes worker startup)');
 process.exitCode = 1;

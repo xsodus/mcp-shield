@@ -6,34 +6,40 @@ Run from a clean checkout on the candidate Linux x64 host:
 npm run check:worker-confinement
 ```
 
-The check is bounded to four fixed capability observations. It attempts the
-user, network, mount, and PID namespace setup using `unshare`, then asks
-Bubblewrap to start only `/usr/bin/true` with a read-only root, private `/tmp`,
-and private namespaces. Both commands have a three-second timeout, no shell,
-discarded child output, and fixed arguments. It reads only the kernel seccomp
-action list and cgroup v2 controller names. It makes no network requests and
-does not start the MCP Shield worker, process a model or request, modify host
-settings, or fall back to an unconfined process.
+The check is bounded and starts only the fixed repository-owned
+`scripts/worker-confinement-toy.mjs` through the current Node interpreter. It
+does not launch a worker. The toy checks that user, network, mount, and PID
+namespace identities differ from the caller and that the user mapping is the
+expected single-UID mapping. Under Bubblewrap it also attempts a disposable
+root write (which must be denied), verifies `/tmp` is a writable tmpfs, and
+checks the exact probe environment allowlist. The probes have a three-second
+timeout, no shell, discarded child output, and fixed arguments. Setuid/setgid
+helpers and elevated execution contexts are refused. The check reads only the
+kernel seccomp action list and cgroup v2 controller names. It makes no network
+requests, does not process a model or request, does not modify host settings,
+and never falls back to an unconfined process.
 
-The command always exits nonzero and reports `BLOCKED`: these observations are
-only a preliminary capability screen. Even all `AVAILABLE` results do not
-prove seccomp policy, child-process denial, descriptor allowlisting, authenticated
-cross-process IPC, bounded memory/scratch enforcement, egress denial, worker
-startup ordering, or the release launcher. `NOT_VERIFIED` is intentional until
-the release launcher enforces and demonstrates every F03 requirement. Fixture
-subprocess success is not host-confinement evidence. Keep F03, W01, and S01
-open and keep protected activation disconnected.
+The command always exits nonzero and reports `BLOCKED`. A `PASS` records only
+the specific toy assertion that ran; an `UNAVAILABLE` result can mean missing
+controls, a failed assertion, or a timeout, with details intentionally
+suppressed. Even passing namespace and filesystem probes do not prove seccomp
+policy, child-process denial, descriptor allowlisting, authenticated
+cross-process IPC, bounded memory/CPU/scratch enforcement, egress denial,
+worker startup ordering, or the release launcher. `PRESENT` for seccomp/cgroup
+means only that the kernel interface/controller is listed. `NOT_VERIFIED` is
+intentional until the release launcher enforces and demonstrates every F03
+requirement. Fixture subprocess success is not host-confinement evidence. Keep
+F03, W01, and S01 open and keep protected activation disconnected.
 
 ## Bo's separate Cloud end-to-end check
 
-On a Linux x64 Cloud host that reports all four capabilities as `AVAILABLE`,
-Bo should run the single command above from the reviewed PR head. Expected
-result on a host that lacks a required namespace or kernel capability: that
-capability prints `UNAVAILABLE`, the final result remains `BLOCKED`, and the
-command exits 1 without launching any worker. If all four are available, this
-preflight still remains `BLOCKED`; the owner must then supply a capable isolated
-host and verify the release launcher against the F03 checklist before any gate
-can close. This command alone can never pass F03.
+On a Linux x64 Cloud host, Bo should run the single command above from the
+reviewed PR head. Expected result when namespace behavior cannot be established:
+the corresponding probe prints `UNAVAILABLE`, the final result remains
+`BLOCKED`, and the command exits 1 without launching any worker. Even `PASS` on
+both toy probes still leaves `NOT_VERIFIED`; the owner must then supply a
+capable isolated host and verify the release launcher against the F03 checklist
+before any gate can close. This command alone can never pass F03.
 
 ## Remaining F03 evidence required from the owner
 
