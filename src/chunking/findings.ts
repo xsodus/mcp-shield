@@ -69,6 +69,7 @@ export function applyFindings(
   }
 
   const grouped = new Map<string, Finding[]>();
+  let totalFindings = 0;
   const invoked = new Set<string>();
   for (const response of responses) {
     if (invoked.has(response.expectedChunkId)) invalid();
@@ -83,7 +84,9 @@ export function applyFindings(
         text: z.string().min(1).max(65536),
       })).max(10000),
     }).safeParse(response.raw);
-    if (!envelope.success || envelope.data.chunkId !== response.expectedChunkId) invalid();
+    if (!envelope.success || envelope.data.chunkId !== response.expectedChunkId ||
+        totalFindings + envelope.data.findings.length > 10000) invalid();
+    totalFindings += envelope.data.findings.length;
     const findings = envelope.data.findings.map(f => ({ ...f, chunkId: response.expectedChunkId }));
     for (const finding of findings) {
       const field = fields.get(finding.path);

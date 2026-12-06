@@ -50,12 +50,12 @@ describe('contextual finding reconciliation', () => {
     const window = windowFor('valid', path, 0, text.length);
     for (const f of [
       { ...finding(path, token, token + 4), chunkId: 'wrong' },
-      { ...finding('/record/other', 0, 4), chunkId: 'valid' },
-      { ...finding(path, -1, 2), chunkId: 'valid' },
-      { ...finding(path, text.length, text.length + 1), chunkId: 'valid' },
-      { ...finding(path, start + 1, start + 2), chunkId: 'valid' },
-      { ...finding(path, token, token + 4), chunkId: 'valid', type: 'unknown' },
-    ]) expect(() => applyFindings(fields, [window], [response('valid', [f], { chunkId: f.chunkId })])).toThrow();
+      { ...finding('/record/other', 0, 4) },
+      { ...finding(path, -1, 2) },
+      { ...finding(path, text.length, text.length + 1) },
+      { ...finding(path, start + 1, start + 2) },
+      { ...finding(path, token, token + 4, 'unknown') },
+    ]) expect(() => applyFindings(fields, [window], [response('valid', [f])])).toThrow();
     expect(() => applyFindings(fields, [window], [response('valid', [{ ...finding(path, token, token + 4), path: '/missing' }])])).toThrow();
   });
 
@@ -79,5 +79,45 @@ describe('contextual finding reconciliation', () => {
       { path, start: 0, end: 8, text: 'password', type: 'token' },
       { path, start: 0, end: 8, text: 'password', type: 'password' },
     ])])).toThrow(/block/i);
+  });
+});
+
+describe('trusted response binding and span edges', () => {
+  it('rejects a known but wrong response ID and preserves trusted per-call IDs', () => {
+    const text = 'ab';
+    const map = new Map([['/f', text]]);
+    const windows = [
+      { chunkId: 'a', path: '/f', start: 0, end: 2, boundaries: [0, 1, 2] },
+      { chunkId: 'b', path: '/f', start: 0, end: 2, boundaries: [0, 1, 2] },
+    ];
+    expect(() => applyFindings(map, windows, [
+      { expectedChunkId: 'a', raw: { chunkId: 'b', findings: [] } },
+    ])).toThrow();
+  });
+
+  it('keeps adjacent findings as two replacements', () => {
+    const text = 'ab';
+    const map = new Map([['/f', text]]);
+    const window = { chunkId: 'adjacent', path: '/f', start: 0, end: 2, boundaries: [0, 1, 2] };
+    const result = applyFindings(map, [window], [{
+      expectedChunkId: 'adjacent',
+      raw: { chunkId: 'adjacent', findings: [
+        { path: '/f', start: 0, end: 1, text: 'a', type: 'token' },
+        { path: '/f', start: 1, end: 2, text: 'b', type: 'api-key' },
+      ] },
+    }]);
+    expect(result.get('/f')).toBe('[REDACTED][REDACTED]');
+  });
+
+  it('rejects the aggregate finding limit before processing the batch', () => {
+    const text = 'x';
+    const map = new Map([['/f', text]]);
+    const window = { chunkId: 'bulk', path: '/f', start: 0, end: 1, boundaries: [0, 1] };
+    const findings = Array.from({ length: 10001 }, () => ({
+      path: '/f', start: 0, end: 1, text: 'x', type: 'token',
+    }));
+    expect(() => applyFindings(map, [window], [{
+      expectedChunkId: 'bulk', raw: { chunkId: 'bulk', findings },
+    }])).toThrow();
   });
 });
