@@ -6,8 +6,6 @@ import { pathToFileURL } from 'node:url';
 import { inspect, inspectWithOllama } from '../../dist/policy/response.js';
 import { defaultSettings } from '../../dist/storage/state.js';
 import { expectedFixtureSha256 } from './heldout-v1/validate.mjs';
-import { checkOllamaReadiness } from '../../dist/inference/ollama-readiness.js';
-import { requestBoundFindings } from '../../dist/inference/ollama.js';
 
 const MODEL = 'qwen2.5:1.5b';
 const DIGEST = '65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b';
@@ -101,13 +99,12 @@ export function createNoFindingOllamaTransport() {
     return { status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify({ sourceId: field.sourceId, findings: [] }) }, done: true })) };
   };
 }
-export async function runOllamaArm(text, transport) {
+export async function runOllamaFixtureArm(text, transport = createNoFindingOllamaTransport()) {
   const started = performance.now(); let action = 'release'; let output; let failure = null;
   try { output = await inspectWithOllama({ jsonrpc: '2.0', id: 1, result: textResponse(text) }, 'tools/call', ollamaSettings, new Map(), undefined, { transport }); }
-  catch { action = 'blocked-by-error'; failure = 'ollama-processing'; }
+  catch { action = 'blocked-by-error'; failure = 'ollama-fixture'; }
   return { action, output, failure, failureKind: failure ? 'operational' : null, wallMs: performance.now() - started };
 }
-export async function runOllamaFixtureArm(text, transport = createNoFindingOllamaTransport()) { return runOllamaArm(text, transport); }
 export function strictCandidateClassifier(request) {
   if (!request || typeof request !== 'object' || Object.keys(request).length !== 3 || typeof request.fieldId !== 'string' || typeof request.context !== 'string' || !Array.isArray(request.candidateIds)) throw new Error('invalid-candidate-request');
   return { fieldId: request.fieldId, verdicts: request.candidateIds.map(candidateId => ({ candidateId, action: 'preserve' })) };
@@ -131,55 +128,6 @@ export async function runCandidateArm(text, classifier = strictCandidateClassifi
   return { action, output, failure, failureKind: failure === 'candidate-harness' ? 'harness' : failure ? 'operational' : null, wallMs: performance.now() - started };
 }
 
-/** Real benchmark classifier: only masked context and opaque candidate IDs cross the adapter. */
-export function createRealCandidateClassifier({ request = requestBoundFindings, model = MODEL, transport } = {}) {
-  return async (input) => {
-    if (!input || typeof input !== 'object' || typeof input.fieldId !== 'string' || typeof input.context !== 'string' || !Array.isArray(input.candidateIds)) throw new Error('invalid-candidate-request');
-    const response = await request(model, input.fieldId, input.context, { allowedModel: model, timeoutMs: 5000, maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536, transport });
-    if (!response || response.sourceId !== input.fieldId || !Array.isArray(response.findings)) throw new Error('invalid-candidate-response');
-    const findings = response.findings;
-    const verdicts = input.candidateIds.map(candidateId => ({ candidateId, action: 'preserve' }));
-    for (const finding of findings) {
-      if (!finding || !Number.isInteger(finding.start) || !Number.isInteger(finding.end) || finding.start < 0 || finding.end <= finding.start || finding.end > input.context.length || typeof finding.text !== 'string' || finding.text !== input.context.slice(finding.start, finding.end)) throw new Error('source-verification-mismatch');
-      const matched = input.candidateIds.filter(id => input.context.slice(finding.start, finding.end) === id);
-      if (matched.length !== 1) throw new Error('source-verification-mismatch');
-      const verdict = verdicts.find(item => item.candidateId === matched[0]);
-      if (!verdict || verdict.action === 'redact') throw new Error('invalid-candidate-response');
-      verdict.action = 'redact';
-    }
-    return { fieldId: input.fieldId, verdicts };
-  };
-}
-
-function realUnavailable(reason) {
-  return { version: 1, experiment: 'heldout-comparison', status: 'UNAVAILABLE', fixtureOnly: false, modelAccuracy: false,
-    corpus: { version: corpus.version, sha256: corpusSha256, cases: corpus.cases.length, templateGroups: 12, note: 'Rows are not independent production scenarios.' },
-    model: { name: MODEL, digest: DIGEST, realInference: false }, modes: {}, metrics: null, reason, noRawInput: true,
-    limitations: ['No model quality or timing metrics are reported unless both arms complete.', 'Daemon CPU and peak RAM are not measured.'] };
-}
-
-export async function runRealComparison({ readiness = checkOllamaReadiness, transport, candidateRequest = requestBoundFindings, localOnly = false } = {}) {
-  if (localOnly !== true) return realUnavailable('local-only-confirmation-required');
-  let ready;
-  try { ready = await readiness({ model: MODEL, expectedDigest: DIGEST, localOnlyAssurance: true, allowedModel: MODEL, transport, timeoutMs: 1500, maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536 }); }
-  catch { return realUnavailable('readiness-failed'); }
-  if (!ready?.ok) return realUnavailable(ready?.reason || 'readiness-refused');
-  const cases = corpus.cases; const phases = [shuffled(cases, SEED), shuffled(cases, SEED ^ 0x9e3779b9)];
-  const candidate = createRealCandidateClassifier({ request: candidateRequest, transport });
-  const arms = [['rules-only', text => runRulesArm(text)], ['rules+ollama', text => runOllamaArm(text, transport)], ['candidate-id+ollama', text => runCandidateArm(text, candidate)]];
-  const reports = {}; let incomplete = false;
-  for (const [name, runner] of arms) {
-    const rows = [];
-    for (const phase of phases) for (const item of phase) { const result = await runner(item.text); if (result.failure && name !== 'rules-only') incomplete = true; rows.push({ ...outcome(item, result.action, result.output, result.failure, result.failureKind), ...result }); }
-    reports[name] = summarize(rows, rows.slice(0, cases.length), name);
-  }
-  return { version: 1, experiment: 'heldout-comparison', status: incomplete ? 'INCOMPLETE' : 'COMPLETE', fixtureOnly: false, modelAccuracy: !incomplete,
-    corpus: { version: corpus.version, sha256: corpusSha256, cases: cases.length, templateGroups: 12, note: 'Rows are not independent production scenarios.' },
-    model: { name: MODEL, digest: DIGEST, realInference: true, endpoint: '127.0.0.1:11434' }, modes: incomplete ? null : reports,
-    metrics: incomplete ? null : { timingScope: 'in-process wrapper plus local adapter/model; not STDIO round-trip', daemonCpu: 'not measured', daemonPeakRam: 'not measured' }, noRawInput: true,
-    limitations: ['Synthetic frozen corpus only; not production qualification.', 'Candidate values are masked, but the Ollama arm receives bounded preprocessed field data.'] };
-}
-
 async function runComparison() {
   const cases = corpus.cases;
   const phases = [shuffled(cases, SEED), shuffled(cases, SEED ^ 0x9e3779b9)];
@@ -198,9 +146,7 @@ async function runComparison() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const argv = process.argv.slice(2); let output = argv[1];
-  if ((argv[0] === '--mock' && (argv.length !== 2 || !argv[1])) || (argv[0] === '--real' && (argv.length !== 3 || argv[1] !== '--local-only' || !argv[2])) || !['--mock', '--real'].includes(argv[0])) { console.error('Usage: node benchmarks/synthetic-v1/heldout-comparison.mjs --mock OUTPUT.json | --real --local-only OUTPUT.json'); process.exit(2); }
-  output = argv[0] === '--real' ? argv[2] : argv[1];
-  if (output.startsWith('-')) process.exit(2);
-  await writeFile(output, `${JSON.stringify(argv[0] === '--real' ? await runRealComparison({ localOnly: true }) : await runComparison(), null, 2)}\n`, { flag: 'wx' });
+  const argv = process.argv.slice(2); const output = argv[1];
+  if (argv.length !== 2 || argv[0] !== '--mock' || !output || output.startsWith('-')) { console.error('Usage: node benchmarks/synthetic-v1/heldout-comparison.mjs --mock OUTPUT.json'); process.exit(2); }
+  await writeFile(output, `${JSON.stringify(await runComparison(), null, 2)}\n`, { flag: 'wx' });
 }

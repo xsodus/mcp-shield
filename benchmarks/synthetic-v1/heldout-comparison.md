@@ -24,18 +24,14 @@ fixed outcomes only: exact action, synthetic exposure, policy blocks,
 false-policy blocks, operational blocks, harness failures, and wrapper/harness
 wall-time percentiles. Daemon CPU and peak RAM are not measured.
 
-An opt-in real run uses the same corpus and fixed local preflight:
+An optional real-daemon follow-up must use the preconfigured local
+`qwen2.5:1.5b` and pinned digest already documented by the guarded targeted
+runner. It must not install, download, accept a remote endpoint, or use live
+data. This PR does not run real inference; no real-model accuracy or timing is
+claimed. The 120 rows come from 12 template families and are not independent
+production scenarios.
 
-```sh
-node benchmarks/synthetic-v1/heldout-comparison.mjs --real --local-only /tmp/heldout-real.json
-```
-
-It requires an already-installed `qwen2.5:1.5b` with pinned digest
-`65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b`, explicit
-local-only assurance (the explicit `--local-only` opt-in), and literal `127.0.0.1:11434`; it never downloads or
-accepts a remote endpoint. Readiness failure yields `UNAVAILABLE` with
-`metrics: null`; malformed, timed-out, or incomplete arms yield `INCOMPLETE`
-with comparison metrics suppressed. Timing is in-process wrapper plus local
-adapter/model elapsed time, not STDIO round-trip; daemon CPU/RAM are not
-measured. No real run was performed in this change. The 120 rows come from 12
-template families and are not independent production scenarios.
+The real-daemon comparison entry point is intentionally not exposed yet. A
+future implementation must provide a dedicated Candidate-ID verdict adapter
+with a system instruction and complete opaque-ID verdicts; the existing
+credential-span detector is not sufficient. Until then, use only `--mock`.
