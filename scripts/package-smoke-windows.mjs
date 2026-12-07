@@ -30,7 +30,7 @@ writeFileSync(env.npm_config_userconfig, '');
 const npm = 'npm.cmd';
 const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
 const diagnosticPath = join(repo, 'windows-smoke-diagnostic.txt');
-const mark = (stage) => writeFileSync(diagnosticPath, stage);
+const mark = (stage) => { writeFileSync(diagnosticPath, stage); console.log(`::notice title=Windows smoke stage::${stage}`); };
 mark('started');
 let failed = false;
 
