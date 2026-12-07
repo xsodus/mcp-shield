@@ -1,11 +1,12 @@
 export const DIAGNOSTIC_REASONS = Object.freeze(['blocked-detection', 'timeout', 'invalid-response', 'source-verification-mismatch', 'other']);
 
-export function classifyDiagnostic(error) {
-  const message = error instanceof Error ? error.message.toLowerCase() : '';
-  if (message.includes('requires blocking') || message.includes('credential requires blocking') || message.includes('password requires blocking')) return 'blocked-detection';
-  if (message.includes('timeout') || message.includes('deadline') || message.includes('timed out')) return 'timeout';
-  if (message.includes('source-bound') || message.includes('source span') || message.includes('matched text')) return 'source-verification-mismatch';
-  if (message.includes('invalid') || message.includes('schema') || message.includes('json')) return 'invalid-response';
+// Only trusted code may provide diagnosticSource. Exception text is never parsed.
+export function classifyDiagnostic(event) {
+  const source = event && typeof event === 'object' ? event.diagnosticSource : undefined;
+  if (source === 'deterministic') return 'blocked-detection';
+  if (source === 'adapter-timeout') return 'timeout';
+  if (source === 'adapter-invalid-response') return 'invalid-response';
+  if (source === 'source-verifier') return 'source-verification-mismatch';
   return 'other';
 }
 

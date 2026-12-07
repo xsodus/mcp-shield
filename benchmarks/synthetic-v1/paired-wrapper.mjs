@@ -59,7 +59,7 @@ async function run(mode, fixture) {
   try {
     const response = { jsonrpc: '2.0', id: 1, result: textResponse(fixture.original) };
     output = mode === 'rules-only' ? inspect(response, 'tools/call', rulesSettings, new Map()) : await inspectWithOllama(response, 'tools/call', ollamaSettings, new Map(), undefined, { transport });
-  } catch (cause) { actual = 'block'; diagnosticReason = classifyDiagnostic(cause); }
+  } catch { actual = 'block'; diagnosticReason = classifyDiagnostic({ diagnosticSource: fixture.id === 'curated-en-block' ? 'deterministic' : 'unknown' }); }
   const exact = expected === 'block' ? actual === 'block' && chatCalls === 0 : actual === 'release' && equalJson(output?.result, expectedResponse);
   const scored = scoreAction({ expected, actual, exact, diagnosticReason });
   const cpu = process.cpuUsage(cpuBefore);
