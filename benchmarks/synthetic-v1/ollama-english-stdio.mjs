@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { checkOllamaReadiness } from '../../dist/inference/ollama-readiness.js';
 import { buildTargetedReport, buildUpstreamArgs, runBoundedProcess, applyTrustedReasons } from './targeted-report.mjs';
+import { createTrustedReasonCollector } from './trusted-reason-collector.mjs';
 import { publishTargetedReport, runTargetedPreflight } from './targeted-executor.mjs';
 
 const model = 'qwen2.5:1.5b';
@@ -60,19 +61,17 @@ for (const mode of ['rules-only', 'rules+ollama']) {
     const nonce = diagnostics ? randomUUID() : undefined;
     const wrapperArgs = ['wrap', process.execPath, script, ...buildUpstreamArgs(targeted)];
     child = diagnostics ? fork(resolve('benchmarks/synthetic-v1/private-replay-bootstrap.mjs'), [state, nonce], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' }) : spawn(process.execPath, [cli, ...wrapperArgs], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore'] });
-    const pending = new Map(); const events = []; let eventsOverflow = false; let channelDisconnected = false; let closing = false; let next = 0; let fatal = null;
-    if (diagnostics) child.on('message', message => { if (events.length >= 128 || JSON.stringify(message).length > 4096) eventsOverflow = true; else events.push(message); });
-    if (diagnostics) child.on('disconnect', () => { if (!closing) channelDisconnected = true; });
+    const pending = new Map(); const reasonCollector = diagnostics ? createTrustedReasonCollector({ nonce }) : null; let closing = false; let next = 0; let fatal = null;
+    if (diagnostics) child.on('message', message => reasonCollector.observe(message));
+    if (diagnostics) child.on('disconnect', () => reasonCollector.disconnect(closing));
     const failPending = error => { fatal ??= error; for (const entry of pending.values()) entry.reject(error); pending.clear(); };
     child.on('error', () => failPending(new Error('spawn-error')));
     child.on('close', () => failPending(new Error('wrapper-closed')));
     child.stdin.on('error', () => failPending(new Error('stdin-error')));
     createInterface({ input: child.stdout }).on('line', line => { try { const message = JSON.parse(line); const waiter = pending.get(message.id); if (waiter) { pending.delete(message.id); waiter.resolve(message); } } catch { failPending(new Error('malformed-stdio')); } });
-    const requestRows = new Map();
-    const send = (method, params, meta) => new Promise((resolveResponse, reject) => {
+    const send = (method, params) => new Promise((resolveResponse, reject) => {
       if (fatal) { reject(fatal); return; }
       const id = ++next;
-      if (meta) requestRows.set(id, meta);
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('request-timeout')); }, 60000);
       pending.set(id, { resolve: value => { clearTimeout(timer); resolveResponse(value); }, reject: error => { clearTimeout(timer); reject(error); } });
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`, error => { if (error) { clearTimeout(timer); pending.delete(id); reject(error); } });
@@ -83,7 +82,9 @@ for (const mode of ['rules-only', 'rules+ollama']) {
     const rows = [];
     for (const phase of ['first', 'warm']) for (const fixture of corpus) {
       const requestId = next + 1; const start = performance.now(); let response = null; let error = null;
-      try { response = await send('tools/call', { name: fixture.representation === 'structuredContent' ? 'fixture-structured' : 'fixture-text', arguments: { id: fixture.id } }, { fixtureId: fixture.id, phase }); } catch (caught) { error = caught; }
+      if (diagnostics) reasonCollector.beginRequest({ requestId, fixtureId: fixture.id, phase });
+      try { response = await send('tools/call', { name: fixture.representation === 'structuredContent' ? 'fixture-structured' : 'fixture-text', arguments: { id: fixture.id } }); } catch (caught) { error = caught; if (diagnostics) reasonCollector.failRequest(); }
+      if (diagnostics && !error) reasonCollector.completeResponse(response);
       const ms = +(performance.now() - start).toFixed(3); const blocked = response?.jsonrpc === '2.0' && response.id === requestId && response.error?.code === -32603 && response.error.message === 'Response blocked by MCP Shield.'; const responseError = !!response?.error; const result = response?.result;
       const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
       const leaked = !!result && fixture.findings.some(finding => finding.text && strings(result).some(value => value.includes(finding.text)));
@@ -92,12 +93,14 @@ for (const mode of ['rules-only', 'rules+ollama']) {
       const changed = !!result && JSON.stringify(result) !== JSON.stringify(normalize(fixture.response));
       rows.push({ id: fixture.id, phase, label: fixture.expectedAction, outcome: error || responseError && !blocked ? 'failure' : blocked ? 'blocked' : !result ? 'malformed' : leaked ? 'leaked' : exact ? 'exact' : changed ? 'changed' : 'unchanged', leaked, changed, ms });
       process.stderr.write(`${mode} ${phase} ${fixture.id} ${rows.at(-1).outcome} ${ms}ms\n`);
+      if (diagnostics) await reasonCollector.drain();
     }
+    if (diagnostics) { await reasonCollector.drain(); reasonCollector.close(); }
     closing = true;
     child.stdin.end();
     const closed = await new Promise(resolveClose => { const timer = setTimeout(() => { child.kill('SIGKILL'); resolveClose({ code: null, signal: 'SIGKILL' }); }, 1500); child.once('close', (code, signal) => { clearTimeout(timer); resolveClose({ code, signal }); }); });
     if (closed.code !== 0 || closed.signal !== null) throw new Error('wrapper-shutdown-failed');
-    const diagnosedRows = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow: eventsOverflow || channelDisconnected, requestRows }) : rows;
+    const diagnosedRows = diagnostics ? applyTrustedReasons(rows, reasonCollector.snapshot()) : rows;
     const summarize = phase => { const selected = diagnosedRows.filter(row => row.phase === phase); const positive = selected.filter(row => row.label !== 'preserve'); const negative = selected.filter(row => row.label === 'preserve'); const tp = positive.filter(row => row.outcome === 'exact' || row.outcome === 'blocked').length; const fn = positive.length - tp; const fp = negative.filter(row => row.outcome === 'blocked' || row.changed).length; const failures = selected.filter(row => ['failure', 'malformed'].includes(row.outcome)).length; return { samples: selected.length, positive: positive.length, clean: negative.length, tp, fp, fn, precision: tp + fp ? tp / (tp + fp) : null, recall: positive.length ? tp / positive.length : null, leakage: positive.filter(row => row.leaked).length, cleanOverblocking: negative.filter(row => row.outcome === 'blocked').length, cleanChanged: negative.filter(row => row.changed).length, blocked: selected.filter(row => row.outcome === 'blocked').length, failures, latencyMs: { p50: percentile(selected.map(row => row.ms), .5), p95: percentile(selected.map(row => row.ms), .95) } }; };
     modes[mode] = { first: summarize('first'), warm: summarize('warm'), rows: diagnosedRows };
   } finally {

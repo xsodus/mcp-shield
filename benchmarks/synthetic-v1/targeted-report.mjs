@@ -5,25 +5,20 @@ export function projectTargetedMode(value) {
   return { samples: rows.length, exactActions: rows.filter(row => row.exactAction).length, operationalBlocks: rows.filter(row => row.operationalBlock).length, harnessFailures: rows.filter(row => row.harnessFailure).length, timingMs: { p50: value.first?.latencyMs?.p50 ?? null, p95: value.first?.latencyMs?.p95 ?? null }, rows };
 }
 
-export function applyTrustedReasons(rows, events, { nonce, overflow = false, requestRows = new Map() } = {}) {
+export function applyTrustedReasons(rows, receipt) {
   const unknown = rows.map(row => ({ ...row, cause: 'unknown' }));
-  if (!nonce || overflow || events.length > 128) return unknown;
+  if (!receipt || receipt.poisoned || !Array.isArray(receipt.reasons) || receipt.reasons.length > 128) return unknown;
   const byKey = new Map(rows.map(row => [`${row.id}\u0000${row.phase}`, row]));
-  const byRequest = new Map([...requestRows.entries()].map(([requestId, meta]) => [requestId, byKey.get(`${meta.fixtureId}\u0000${meta.phase}`)]));
   const seen = new Set();
-  const valid = event => {
-    if (!event || typeof event !== 'object' || Array.isArray(event) || Object.keys(event).length !== 3 || event.kind !== 'mcp-shield-inference-reason' || event.nonce !== nonce) return false;
-    const signal = event.event;
-    return signal && typeof signal === 'object' && !Array.isArray(signal) && Object.keys(signal).length === 3 && signal.method === 'tools/call' && Number.isSafeInteger(signal.requestId) && signal.requestId > 0 && ['deadline', 'invalid-response', 'source-verification-mismatch'].includes(signal.reason);
-  };
-  for (const event of events) {
-    if (!valid(event) || seen.has(event.event.requestId) || !byRequest.has(event.event.requestId) ||
-        requestRows.get(event.event.requestId)?.fixtureId !== byRequest.get(event.event.requestId)?.id ||
-        requestRows.get(event.event.requestId)?.phase !== byRequest.get(event.event.requestId)?.phase ||
-        byRequest.get(event.event.requestId)?.outcome !== 'blocked') return unknown;
-    seen.add(event.event.requestId);
+  for (const reason of receipt.reasons) {
+    if (!reason || typeof reason !== 'object' || Object.keys(reason).length !== 4 || !Number.isSafeInteger(reason.requestId) || reason.requestId <= 0 ||
+        typeof reason.fixtureId !== 'string' || typeof reason.phase !== 'string' ||
+        !['deadline', 'invalid-response', 'source-verification-mismatch'].includes(reason.reason) || seen.has(reason.requestId)) return unknown;
+    const row = byKey.get(`${reason.fixtureId}\u0000${reason.phase}`);
+    if (!row || row.outcome !== 'blocked') return unknown;
+    seen.add(reason.requestId);
   }
-  const causes = new Map([...seen].map(requestId => [requestRows.get(requestId)?.fixtureId + '\u0000' + requestRows.get(requestId)?.phase, events.find(event => event.event.requestId === requestId).event.reason]));
+  const causes = new Map(receipt.reasons.map(reason => [`${reason.fixtureId}\u0000${reason.phase}`, reason.reason]));
   return rows.map(row => ({ ...row, cause: causes.get(`${row.id}\u0000${row.phase}`) ?? 'unknown' }));
 }
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { applyTrustedReasons, projectTargetedMode } from '../../benchmarks/synthetic-v1/targeted-report.mjs';
+import { createTrustedReasonCollector } from '../../benchmarks/synthetic-v1/trusted-reason-collector.mjs';
 
 const digest = 'a'.repeat(64);
 
@@ -17,9 +18,9 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
     const activation = spawnSync(process.execPath, [resolve('dist/cli/index.js'), 'policy', 'use', 'rules+ollama', '--model', 'synthetic-local', '--digest', digest, '--local-only'], { cwd: resolve('.'), env, stdio: 'ignore', timeout: 3000 });
     if (activation.error || activation.status !== 0) return { status: 'INCOMPLETE', modes: {} };
     child = fork(resolve('tests/fixtures/private-reason-wrapper.mjs'), [state, nonce, ...(diagnostics ? ['--diagnostics', `--event=${eventMode}`] : []), ...(transportError ? ['--transport-error'] : [])], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' });
-    const events = []; let overflow = false; let channelDisconnected = false; let closing = false; let fatal;
-    if (diagnostics) child.on('message', message => { if (events.length >= 128 || JSON.stringify(message).length > 4096) overflow = true; else events.push(message); });
-    if (diagnostics) child.on('disconnect', () => { if (!closing) channelDisconnected = true; });
+    const reasonCollector = diagnostics ? createTrustedReasonCollector({ nonce }) : null; let closing = false; let fatal;
+    if (diagnostics) child.on('message', message => reasonCollector.observe(message));
+    if (diagnostics) child.on('disconnect', () => reasonCollector.disconnect(closing));
     const pending = new Map();
     const fail = error => { fatal ??= error; for (const entry of pending.values()) entry.reject(error); pending.clear(); };
     child.on('error', () => fail(new Error('spawn-error')));
@@ -27,11 +28,9 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
     child.stdin.on('error', () => fail(new Error('stdin-error')));
     createInterface({ input: child.stdout }).on('line', line => { try { const value = JSON.parse(line); const waiter = pending.get(value.id); if (waiter) { pending.delete(value.id); waiter.resolve(value); } } catch { fail(new Error('malformed-stdio')); } });
     let next = 0;
-    const requestRows = new Map();
-    const send = (method, params, meta) => new Promise((resolveResponse, reject) => {
+    const send = (method, params) => new Promise((resolveResponse, reject) => {
       if (fatal) { reject(fatal); return; }
       const id = ++next;
-      if (meta) requestRows.set(id, meta);
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('timeout')); }, 2500);
       pending.set(id, { resolve: value => { clearTimeout(timer); resolveResponse(value); }, reject: error => { clearTimeout(timer); reject(error); } });
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
@@ -43,14 +42,18 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
     if (!list.result?.tools?.length) return { status: 'INCOMPLETE', modes: {} };
     const rows = [];
     for (const [id, fixtureId, name] of [[3, 'en-jwt-4', 'fixture-text'], [4, 'en-api-key-4', 'fixture-structured']]) {
-      const response = await send('tools/call', { name, arguments: { id: fixtureId } }, { fixtureId, phase: 'first' });
+      if (diagnostics) reasonCollector.beginRequest({ requestId: id, fixtureId, phase: 'first' });
+      const response = await send('tools/call', { name, arguments: { id: fixtureId } });
       if (response?.jsonrpc !== '2.0' || response.id !== id || response.error?.code !== -32603 || response.error.message !== 'Response blocked by MCP Shield.') return { status: 'INCOMPLETE', modes: {} };
+      if (diagnostics) reasonCollector.completeResponse(response);
       rows.push({ id: fixtureId, phase: 'first', label: 'redact', outcome: 'blocked', leaked: false, changed: false, ms: 0 });
+      if (diagnostics) await reasonCollector.drain();
     }
+    if (diagnostics) { await reasonCollector.drain(); reasonCollector.close(); }
     closing = true;
     child.stdin.end();
     await new Promise(resolveClose => { const timer = setTimeout(() => { child.kill('SIGKILL'); resolveClose(); }, 1000); child.once('close', () => { clearTimeout(timer); resolveClose(); }); });
-    const diagnosed = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow: overflow || channelDisconnected, requestRows }) : rows;
+    const diagnosed = diagnostics ? applyTrustedReasons(rows, reasonCollector.snapshot()) : rows;
     return { status: 'completed', modes: { 'rules+ollama': projectTargetedMode({ rows: diagnosed, first: { latencyMs: { p50: 0, p95: 0 } } }) } };
   } catch {
     return { status: 'INCOMPLETE', modes: {} };
