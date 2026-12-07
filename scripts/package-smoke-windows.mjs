@@ -31,7 +31,9 @@ const npm = 'npm.cmd';
 const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
 
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { cwd: options.cwd ?? repo, env, encoding: 'utf8', timeout: options.timeout ?? 120_000, windowsHide: true });
+  const shell = command.endsWith('.cmd');
+  const shellArgs = shell ? args.map(arg => /\s/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg) : args;
+  const result = spawnSync(command, shellArgs, { cwd: options.cwd ?? repo, env, encoding: 'utf8', timeout: options.timeout ?? 120_000, windowsHide: true, shell });
   if (result.error) throw result.error;
   assert.equal(result.status, options.status ?? 0, `${command} ${args.join(' ')} failed: ${(result.stderr ?? '').slice(-2000)}`);
   return result;
