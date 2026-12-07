@@ -1,0 +1,121 @@
+{
+  "version": 2,
+  "status": "completed",
+  "model": "qwen2.5:1.5b",
+  "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "endpoint": "http://127.0.0.1:11434",
+  "localOnly": "operator assertion; daemon environment and OS egress not verified",
+  "fixtureSha256": "e3d5a2b9998a8297268689d284f37dfb677fcd69148258fd8d81efe7d27d263f",
+  "fixtureSelection": [
+    "en-jwt-4",
+    "en-api-key-4"
+  ],
+  "selected": 2,
+  "phases": "first then repeat through the same built CLI/STDIO path; first is not verified cold",
+  "scoring": "strict gold-action match only; operationalBlock records the generic blocked response; cause is the observed trusted internal reason only when one validated event maps to that blocked request, otherwise unknown",
+  "diagnostics": {
+    "enabled": true,
+    "source": "trusted-inference-signal",
+    "channel": "private-parent-child-ipc",
+    "scope": "owned inference failures only"
+  },
+  "teardown": "best-effort bounded child shutdown; close acknowledgment is not independently verified",
+  "modes": {
+    "rules-only": {
+      "samples": 4,
+      "exactActions": 4,
+      "operationalBlocks": 0,
+      "harnessFailures": 0,
+      "timingMs": {
+        "p50": 3.398,
+        "p95": 5.921
+      },
+      "rows": [
+        {
+          "id": "en-api-key-4",
+          "phase": "first",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "first",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "warm",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "warm",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        }
+      ]
+    },
+    "rules+ollama": {
+      "samples": 4,
+      "exactActions": 2,
+      "operationalBlocks": 2,
+      "harnessFailures": 0,
+      "timingMs": {
+        "p50": 1562.631,
+        "p95": 3377.522
+      },
+      "rows": [
+        {
+          "id": "en-api-key-4",
+          "phase": "first",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "first",
+          "expectedAction": "redact",
+          "exactAction": true,
+          "operationalBlock": false,
+          "harnessFailure": false,
+          "cause": "unknown"
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "warm",
+          "expectedAction": "redact",
+          "exactAction": false,
+          "operationalBlock": true,
+          "harnessFailure": false,
+          "cause": "source-verification-mismatch"
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "warm",
+          "expectedAction": "redact",
+          "exactAction": false,
+          "operationalBlock": true,
+          "harnessFailure": false,
+          "cause": "source-verification-mismatch"
+        }
+      ]
+    }
+  }
+}
