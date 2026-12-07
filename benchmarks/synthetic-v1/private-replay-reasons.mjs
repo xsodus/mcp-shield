@@ -17,7 +17,8 @@ const ALLOWED_REASONS = new Set(['deadline', 'invalid-response', 'source-verific
 const fixturePath = new URL('./fixtures.json', import.meta.url);
 
 function validReasonMessage(message, nonce) {
-  if (!message || typeof message !== 'object' || Array.isArray(message) || message.kind !== 'mcp-shield-inference-reason' || message.nonce !== nonce) return false;
+  if (!message || typeof message !== 'object' || Array.isArray(message) || Object.keys(message).length !== 3 ||
+      message.kind !== 'mcp-shield-inference-reason' || message.nonce !== nonce) return false;
   const event = message.event;
   return event && typeof event === 'object' && !Array.isArray(event) &&
     Object.keys(event).length === 3 && event.method === 'tools/call' &&
@@ -96,8 +97,11 @@ async function runOne({ diagnostics, eventMode = 'valid', transportError = false
         if (eventMode === 'duplicate' && events.length > eventBaseline) await new Promise(resolveWait => setTimeout(resolveWait, 20));
       }
       const matching = events.filter(message => validReasonMessage(message, nonce) && message.event.requestId === id);
-      const invalidOrUntrusted = events.some(message => !validReasonMessage(message, nonce));
-      const reason = diagnostics && !invalidOrUntrusted && matching.length === 1 && matching[0].event.reason === EXPECTED_REASONS.get(id)
+      const validEvents = events.filter(message => validReasonMessage(message, nonce));
+      const invalidOrUntrusted = events.some(message => !validReasonMessage(message, nonce)) ||
+        validEvents.some(message => !EXPECTED_REASONS.has(message.event.requestId));
+      const duplicate = validEvents.some((message, index) => validEvents.findIndex(candidate => candidate.event.requestId === message.event.requestId) !== index);
+      const reason = diagnostics && !invalidOrUntrusted && !duplicate && matching.length === 1 && matching[0].event.reason === EXPECTED_REASONS.get(id)
         ? matching[0].event.reason : 'unknown';
       rows.push({ id: fixtureId, phase: 'first', expectedAction: 'redact', exactAction: false, operationalBlock: true, cause: reason });
     }

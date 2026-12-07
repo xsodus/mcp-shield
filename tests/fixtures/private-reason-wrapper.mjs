@@ -32,6 +32,8 @@ const sink = diagnostics ? (event) => {
   if (eventMode === 'absent') return;
   if (eventMode === 'throw') throw new Error('synthetic sink failure');
   if (eventMode === 'invalid') { send({ kind: 'unexpected', event: { requestId: event.requestId, reason: 'invalid-response' } }); return; }
+  if (eventMode === 'unmatched') { send({ kind: message.kind, nonce, event: { ...event, requestId: 999 } }); send(message); return; }
+  if (eventMode === 'wrong-nonce') { send({ ...message, nonce: 'untrusted-nonce' }); return; }
   if (eventMode === 'late') { const timer = setTimeout(() => send(message), 250); timer.unref(); return; }
   send(message);
   if (eventMode === 'disconnect') { try { process.disconnect?.(); } catch { /* channel teardown is non-fatal */ } return; }

@@ -18,7 +18,7 @@ test('default and malformed private channels remain unknown without changing gen
   assert.equal(disabled.status, 'completed');
   assert.deepEqual(disabled.rows.map(row => row.cause), ['unknown', 'unknown']);
 
-  for (const eventMode of ['absent', 'invalid', 'duplicate', 'late', 'throw']) {
+  for (const eventMode of ['absent', 'invalid', 'duplicate', 'late', 'throw', 'unmatched', 'wrong-nonce']) {
     const report = await runPrivateReplay({ diagnostics: true, eventMode });
     assert.equal(report.status, 'completed', eventMode);
     assert.deepEqual(report.rows.map(row => row.cause), ['unknown', 'unknown'], eventMode);
