@@ -47,9 +47,13 @@ function runLauncher(args, options = {}) {
 function request(child, method, params, id) {
   return new Promise((resolveRequest, reject) => {
     let settled = false;
+    let buffer = '';
     const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('stdio request timeout')); } }, 15_000);
     const onData = (chunk) => {
-      for (const line of chunk.toString('utf8').split(/\r?\n/).filter(Boolean)) {
+      buffer += chunk.toString('utf8');
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+      for (const line of lines.filter(Boolean)) {
         let message;
         try { message = JSON.parse(line); } catch { continue; }
         if (message.id !== id || settled) continue;
@@ -89,10 +93,10 @@ try {
   assert.ok(!realpathSync(installedEntry).startsWith(repo));
   assert.match(readFileSync(launcher, 'utf8'), /mcp-shield[\\/]dist[\\/]cli[\\/]index\.js/);
   assert.match(runLauncher(['--help']).stdout, /Usage: mcp-shield/);
-  runLauncher(['policy', 'use', 'rules-only']);
+  run(process.execPath, [installedEntry, 'policy', 'use', 'rules-only']);
 
   for (const [mode, expected] of [['benign', 'Benign synthetic content preserved.'], ['credential', 'Deployment note: api_key = [REDACTED].']]) {
-    const child = spawn(`"${launcher}"`, ['wrap', process.execPath, server], { cwd: temp, env: { ...env, MCP_FIXTURE_MODE: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: true });
+    const child = spawn(process.execPath, [installedEntry, 'wrap', process.execPath, server], { cwd: temp, env: { ...env, MCP_FIXTURE_MODE: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
     try {
