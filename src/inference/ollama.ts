@@ -79,8 +79,12 @@ type NodeRequestFactory = (options: RequestOptions, callback: (response: Incomin
 const defaults = { maxInputBytes: 65536, maxRequestBytes: 131072, maxResponseBytes: 65536, timeoutMs: 5000 };
 const hardCaps = { maxInputBytes: 1_048_576, maxRequestBytes: 2_097_152, maxResponseBytes: 2_097_152, timeoutMs: 120_000 };
 
+export function isValidOllamaModelSelector(model: string): boolean {
+  return model.length <= 128 && /^[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9._-]+)?$/.test(model) &&
+      !/(?:^|[.:])cloud(?:$|[.:])/i.test(model) && !/[-_.:]cloud$/i.test(model) && !/ollama\.com|^https?:\/\//i.test(model);
+}
 function rejectCloudModel(model: string): void {
-  if (model.length > 128 || !/^[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9._-]+)?$/.test(model) ||
+  if (!isValidOllamaModelSelector(model) ||
       /(?:^|[.:])cloud(?:$|[.:])/i.test(model) || /[-_.:]cloud$/i.test(model) || /ollama\.com|^https?:\/\//i.test(model)) {
     throw new Error('Invalid local Ollama model selector');
   }
@@ -143,6 +147,11 @@ function directTransportFactory(requestFactory: NodeRequestFactory = (options, c
     signal?.addEventListener('abort', abortListener, { once: true });
     request.end(init.body as string);
   });
+}
+
+/** Internal benchmark adapter seam; keeps the same fixed loopback transport and caps. */
+export function createOllamaDirectTransport(maxResponseBytes = defaults.maxResponseBytes): OllamaTransport {
+  return directTransportFactory(undefined, maxResponseBytes);
 }
 
 /** Internal readiness seam: fetches bounded /api/tags bytes without exposing them as a public result. */
