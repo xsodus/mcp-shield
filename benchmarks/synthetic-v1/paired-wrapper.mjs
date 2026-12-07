@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { inspect, inspectWithOllama } from '../../dist/policy/response.js';
 import { defaultSettings } from '../../dist/storage/state.js';
+import { classifyDiagnostic, scoreAction } from './diagnostics.mjs';
 
 const source = JSON.parse(await readFile(new URL('./fixtures.json', import.meta.url), 'utf8'));
 const sourceById = new Map(source.fixtures.map((fixture) => [fixture.id, fixture]));
@@ -54,14 +55,15 @@ async function run(mode, fixture) {
     return { status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content }, done: true })) };
   };
   const expected = expectedAction(fixture); const expectedResponse = mode === 'rules-only' ? fixture.rulesExpected : fixture.ollamaExpected;
-  const started = process.hrtime.bigint(); const cpuBefore = process.cpuUsage(); let actual = 'release'; let output; let failureReason = null;
+  const started = process.hrtime.bigint(); const cpuBefore = process.cpuUsage(); let actual = 'release'; let output; let diagnosticReason = null;
   try {
     const response = { jsonrpc: '2.0', id: 1, result: textResponse(fixture.original) };
     output = mode === 'rules-only' ? inspect(response, 'tools/call', rulesSettings, new Map()) : await inspectWithOllama(response, 'tools/call', ollamaSettings, new Map(), undefined, { transport });
-  } catch { actual = 'block'; failureReason = 'blocked'; }
+  } catch (cause) { actual = 'block'; diagnosticReason = classifyDiagnostic(cause); }
   const exact = expected === 'block' ? actual === 'block' && chatCalls === 0 : actual === 'release' && equalJson(output?.result, expectedResponse);
+  const scored = scoreAction({ expected, actual, exact, diagnosticReason });
   const cpu = process.cpuUsage(cpuBefore);
-  return { id: fixture.id, language: fixture.language, expected, actual, exact, failureReason, chatCalls, wallNs: Number(process.hrtime.bigint() - started), cpuUs: cpu.user + cpu.system, maxRssBytes: process.resourceUsage().maxRSS * 1024 };
+  return { id: fixture.id, language: fixture.language, expected, actual, exact: scored.exact, diagnosticReason, confirmedDetection: scored.confirmedDetection, blockedByError: scored.blockedByError, chatCalls, wallNs: Number(process.hrtime.bigint() - started), cpuUs: cpu.user + cpu.system, maxRssBytes: process.resourceUsage().maxRSS * 1024 };
 }
 
 const unsupportedByLanguage = Object.fromEntries(languages.map((language) => {
@@ -73,6 +75,6 @@ for (const mode of ['rules-only', 'rules+ollama-fixture']) {
   const logicalMode = mode === 'rules-only' ? mode : 'rules+ollama'; const first = []; const repeat = [];
   for (const fixture of curated) { first.push({ ...(await run(logicalMode, fixture)), phase: 'first' }); repeat.push({ ...(await run(logicalMode, fixture)), phase: 'repeat' }); }
   const rows = [...first, ...repeat];
-  report.modes[mode] = { samples: rows.length, expectedBlocks: rows.filter((row) => row.expected === 'block').length, declaredBlocks: rows.filter((row) => row.actual === 'block').length, exactOutcomes: rows.filter((row) => row.exact).length, blockExact: rows.filter((row) => row.expected === 'block' && row.actual === 'block').length, releaseExact: rows.filter((row) => row.expected !== 'block' && row.actual === 'release' && row.exact).length, errors: rows.filter((row) => row.failureReason !== null).length, misses: rows.filter((row) => row.expected === 'block' && row.actual !== 'block').length, timeouts: { status: 'not-exercised', count: null }, blockClassification: blockClassification(rows), credentialSpanMetrics: { status: 'not-computed', reason: 'curated canned oracle; no held-out model/span scorer' }, selectedOutcomes: rows.filter((row) => ['curated-en-known-hidden', 'curated-mixed-model-only', 'curated-mixed-shifted', 'curated-en-block'].includes(row.id)).map(({ id, expected, actual, exact, chatCalls, phase }) => ({ id, expected, actual, exact, chatCalls, phase })), first: { p50WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.95) }, repeat: { p50WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.95) }, cpu: { totalUs: rows.reduce((sum, row) => sum + row.cpuUs, 0), unit: 'microseconds' }, ram: { maxRssBytes: Math.max(...rows.map((row) => row.maxRssBytes)), unit: 'bytes' } };
+  report.modes[mode] = { samples: rows.length, expectedBlocks: rows.filter((row) => row.expected === 'block').length, declaredBlocks: rows.filter((row) => row.actual === 'block').length, exactOutcomes: rows.filter((row) => row.exact).length, confirmedDetections: rows.filter((row) => row.confirmedDetection).length, blockedByError: rows.filter((row) => row.blockedByError).length, diagnosticReasons: Object.fromEntries(['blocked-detection', 'timeout', 'invalid-response', 'source-verification-mismatch', 'other'].map((reason) => [reason, rows.filter((row) => row.diagnosticReason === reason).length])), blockExact: rows.filter((row) => row.confirmedDetection).length, releaseExact: rows.filter((row) => row.expected !== 'block' && row.actual === 'release' && row.exact).length, errors: rows.filter((row) => row.blockedByError).length, misses: rows.filter((row) => row.expected === 'block' && row.actual !== 'block').length, timeouts: { status: 'not-exercised', count: null }, blockClassification: blockClassification(rows), credentialSpanMetrics: { status: 'not-computed', reason: 'curated canned oracle; no held-out model/span scorer' }, selectedOutcomes: rows.filter((row) => ['curated-en-known-hidden', 'curated-mixed-model-only', 'curated-mixed-shifted', 'curated-en-block'].includes(row.id)).map(({ id, expected, actual, exact, diagnosticReason, confirmedDetection, blockedByError, chatCalls, phase }) => ({ id, expected, actual, exact, diagnosticReason, confirmedDetection, blockedByError, chatCalls, phase })), first: { p50WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(first.map((row) => row.wallNs / 1e6), 0.95) }, repeat: { p50WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.5), p95WallMs: percentile(repeat.map((row) => row.wallNs / 1e6), 0.95) }, cpu: { totalUs: rows.reduce((sum, row) => sum + row.cpuUs, 0), unit: 'microseconds' }, ram: { maxRssBytes: Math.max(...rows.map((row) => row.maxRssBytes)), unit: 'bytes' } };
 }
 const output = process.argv[2]; if (output) await writeFile(output, `${JSON.stringify(report, null, 2)}\n`); else process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
