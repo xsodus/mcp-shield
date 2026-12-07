@@ -28,11 +28,19 @@ const env = {
 };
 writeFileSync(env.npm_config_userconfig, '');
 const npm = 'npm.cmd';
+const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
 
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { cwd: options.cwd ?? repo, env, encoding: 'utf8', timeout: options.timeout ?? 120_000, windowsHide: true });
+  const result = spawnSync(command, args, { cwd: options.cwd ?? repo, env, encoding: 'utf8', timeout: options.timeout ?? 120_000, windowsHide: true, shell: command.endsWith('.cmd') });
   if (result.error) throw result.error;
   assert.equal(result.status, options.status ?? 0, `${command} ${args.join(' ')} failed`);
+  return result;
+}
+
+function runLauncher(args, options = {}) {
+  const result = spawnSync(`"${launcher}"`, args, { cwd: options.cwd ?? temp, env, encoding: 'utf8', timeout: options.timeout ?? 30_000, windowsHide: true, shell: true });
+  if (result.error) throw result.error;
+  assert.equal(result.status, options.status ?? 0, `installed launcher failed: ${args.join(' ')}`);
   return result;
 }
 
@@ -75,17 +83,16 @@ try {
   run(npm, ['pack', '--pack-destination', tarballs]);
   const tarball = join(tarballs, `${name}-${version}.tgz`);
   run(npm, ['install', '--prefix', install, '--ignore-scripts', '--no-audit', '--no-fund', tarball]);
-  const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
   const installedEntry = join(install, 'node_modules', 'mcp-shield', 'dist', 'cli', 'index.js');
   assert.ok(existsSync(launcher));
   assert.ok(existsSync(installedEntry));
   assert.ok(!realpathSync(installedEntry).startsWith(repo));
   assert.match(readFileSync(launcher, 'utf8'), /mcp-shield[\\/]dist[\\/]cli[\\/]index\.js/);
-  assert.match(run(launcher, ['--help'], { cwd: temp }).stdout, /Usage: mcp-shield/);
-  run(launcher, ['policy', 'use', 'rules-only']);
+  assert.match(runLauncher(['--help']).stdout, /Usage: mcp-shield/);
+  runLauncher(['policy', 'use', 'rules-only']);
 
   for (const [mode, expected] of [['benign', 'Benign synthetic content preserved.'], ['credential', 'Deployment note: api_key = [REDACTED].']]) {
-    const child = spawn(launcher, ['wrap', process.execPath, server], { cwd: temp, env: { ...env, MCP_FIXTURE_MODE: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(`"${launcher}"`, ['wrap', process.execPath, server], { cwd: temp, env: { ...env, MCP_FIXTURE_MODE: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: true });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
     try {
