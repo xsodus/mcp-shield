@@ -27,7 +27,11 @@ function safeBoundary(text: string, offset: number): boolean {
     !(offset > 0 && offset < text.length && /[\uD800-\uDBFF]/.test(text[offset - 1]) && /[\uDC00-\uDFFF]/.test(text[offset]));
 }
 
-function invalid(): never { throw trustedInferenceError('source-verification-mismatch', 'Invalid source-bound model finding'); }
+const INVALID_MESSAGE = 'Invalid source-bound model finding';
+
+function invalidLocal(): never { throw new Error(INVALID_MESSAGE); }
+function invalidResponse(): never { throw trustedInferenceError('invalid-response', INVALID_MESSAGE); }
+function invalidClaim(): never { throw trustedInferenceError('source-verification-mismatch', INVALID_MESSAGE); }
 
 /**
  * Verify findings against one complete trusted decoded source field. Model offsets
@@ -35,17 +39,21 @@ function invalid(): never { throw trustedInferenceError('source-verification-mis
  * claim must exactly match the original source slice and is never logged.
  */
 export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unknown): Map<string, string> & { diagnostics: string[] } {
-  if (source.start !== 0 || source.end !== source.text.length || !safeBoundary(source.text, source.start) || !safeBoundary(source.text, source.end) || source.start >= source.end ||
-      source.end - source.start > 1_048_576 || source.sourceId.length > 128 || source.path.length > 1024) invalid();
+  if (!source || typeof source !== 'object' || typeof source.sourceId !== 'string' || typeof source.path !== 'string' ||
+      typeof source.text !== 'string' || !Number.isSafeInteger(source.start) || !Number.isSafeInteger(source.end) ||
+      source.sourceId.length === 0 || source.sourceId.length > 128 || source.path.length > 1024 ||
+      source.start !== 0 || source.end !== source.text.length || !safeBoundary(source.text, source.start) ||
+      !safeBoundary(source.text, source.end) || source.start >= source.end || source.end - source.start > 1_048_576) invalidLocal();
   const parsed = modelResponse.safeParse(raw);
-  if (!parsed.success || parsed.data.sourceId !== source.sourceId) invalid();
+  if (!parsed.success) invalidResponse();
+  if (parsed.data.sourceId !== source.sourceId) invalidClaim();
   const windowText = source.text.slice(source.start, source.end);
   const seen = new Set<string>();
   const converted = parsed.data.findings.map((finding) => {
-    if (!safeBoundary(windowText, finding.start) || !safeBoundary(windowText, finding.end) || finding.start >= finding.end) invalid();
+    if (!safeBoundary(windowText, finding.start) || !safeBoundary(windowText, finding.end) || finding.start >= finding.end) invalidClaim();
     const absoluteStart = source.start + finding.start;
     const absoluteEnd = source.start + finding.end;
-    if (source.text.slice(absoluteStart, absoluteEnd) !== finding.text) invalid();
+    if (source.text.slice(absoluteStart, absoluteEnd) !== finding.text) invalidClaim();
     const key = `${absoluteStart}:${absoluteEnd}:${finding.type}`;
     if (seen.has(key)) return undefined;
     seen.add(key);
@@ -54,11 +62,11 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
   const sorted = [...converted].sort((a, b) => a.start - b.start || a.end - b.end);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].start < sorted[i - 1].end &&
-        (sorted[i].start !== sorted[i - 1].start || sorted[i].end !== sorted[i - 1].end)) invalid();
+        (sorted[i].start !== sorted[i - 1].start || sorted[i].end !== sorted[i - 1].end)) invalidClaim();
   }
   let deterministicMatches;
   try { deterministicMatches = scanKnown(windowText); }
-  catch { throw new Error('Response blocked by credential finding'); }
+  catch { invalidLocal(); }
   const deterministic = deterministicMatches.map((finding) => ({
     path: source.path, start: source.start + finding.start, end: source.start + finding.end,
     type: finding.type, text: source.text.slice(source.start + finding.start, source.start + finding.end),
@@ -68,9 +76,12 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
     chunkId: source.sourceId, findings: [...converted, ...deterministic],
   } }]);
   const sanitized = result.get(source.path);
-  if (sanitized === undefined) invalid();
+  if (sanitized === undefined) invalidLocal();
   try {
-    if (scanKnown(sanitized).length > 0) invalid();
-  } catch { throw new Error('Response blocked by credential finding'); }
+    if (scanKnown(sanitized).length > 0) invalidLocal();
+  } catch (error) {
+    if (error instanceof Error && error.message === INVALID_MESSAGE) throw error;
+    invalidLocal();
+  }
   return result;
 }
