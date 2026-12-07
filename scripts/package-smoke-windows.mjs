@@ -123,7 +123,10 @@ try {
       assert.equal(stderr, '');
       mark(`case-${mode}`);
     } finally {
-      child.kill();
+      if (child.exitCode === null) {
+        child.kill();
+        await new Promise(resolveChild => { const timer = setTimeout(resolveChild, 2000); child.once('close', () => { clearTimeout(timer); resolveChild(); }); });
+      }
     }
   }
   console.log('PASS: Windows packed install launcher and Rules-only STDIO protocol smoke');
