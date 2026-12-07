@@ -49,3 +49,22 @@ After `npm run build`, `node benchmarks/synthetic-v1/paired-wrapper.mjs [OUTPUT.
 
 After `npm run build`, an operator with the pinned local Ollama model may run `node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted OUTPUT.json`. Targeted mode selects exactly `en-jwt-4` and `en-api-key-4`, validates unique corpus selection, and sends both modes through the existing built CLI/STDIO path for first and repeat passes. Output contains only fixed IDs and outcomes: strict gold-action match, observed operational block, and `cause: "unknown"` because no private causal channel is inferred. It does not report detection precision/recall. The normal command and its historical output remain unchanged. No daemon, model, Slack, or live data is used by CI.
 Shutdown is best-effort and bounded; the runner does not independently attest a close acknowledgment.
+
+## Opt-in private reason replay
+
+The existing real-STDIO targeted runner accepts an explicit diagnostics opt-in:
+`node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted --diagnostics OUTPUT.json`.
+It retains the pinned `qwen2.5:1.5b` model, full digest, fixed loopback readiness
+probe, both persisted modes, both first/repeat passes, and the built CLI/wrapper
+path. If readiness refuses, it writes an `UNAVAILABLE` report without metrics.
+
+With diagnostics enabled, the runner creates a nonce-validated private
+parent-child IPC channel for the wrapper process. The synthetic upstream receives
+no IPC channel. The report contains only fixture IDs, phase, action, and a trusted
+internal enum reason for a corresponding generic blocked response; if the event is
+missing, malformed, duplicate, late, unmatched, untrusted, over the bounded cap,
+or the channel disconnects, the cause is `unknown`. No expected reason is inferred
+from fixture identity, and no scripted transport is reachable from this command.
+The default targeted command and historical report remain unchanged. This is
+operator recurrence evidence only, not a production causal report or model-quality
+measurement.

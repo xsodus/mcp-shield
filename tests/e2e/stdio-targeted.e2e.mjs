@@ -36,8 +36,12 @@ test('targeted runner rejects malformed argv and refuses overwrite before loopba
   await writeFile(output, 'historical');
   const duplicate = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
   const reordered = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', output, '--targeted'], { encoding: 'utf8', timeout: 3000 });
+  const diagnosticsWithoutTarget = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--diagnostics', output], { encoding: 'utf8', timeout: 3000 });
+  const duplicateDiagnostics = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', '--diagnostics', '--diagnostics', output], { encoding: 'utf8', timeout: 3000 });
   assert.equal(duplicate.status, 2);
   assert.equal(reordered.status, 2);
+  assert.equal(diagnosticsWithoutTarget.status, 2);
+  assert.equal(duplicateDiagnostics.status, 2);
   assert.equal(await readFile(output, 'utf8'), 'historical');
   const preflight = await runTargetedPreflight({ readiness: async () => ({ ok: false, reason: 'synthetic-unavailable' }) });
   assert.deepEqual(preflight, { ok: false, error: 'Local readiness failed: synthetic-unavailable' });

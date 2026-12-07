@@ -5,6 +5,13 @@ import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
 import type { OllamaTransport } from '../inference/ollama.js';
+import { trustedInferenceReason, type InferenceReason } from '../inference/reasons.js';
+
+type InferenceReasonEvent = { requestId: number; method: 'tools/call'; reason: InferenceReason };
+type InternalRuntime = {
+  ollamaTransport?: OllamaTransport;
+  inferenceReasonSink?: (event: InferenceReasonEvent) => void;
+};
 
 async function waitForStdoutCapacity(deadlineAt: number): Promise<boolean> {
   return waitForBackpressure(
@@ -43,7 +50,7 @@ function isResponseFor(value: unknown, id: string | number): boolean {
     Number.isSafeInteger(error.code) && typeof error.message === 'string';
 }
 
-export async function wrap(command: string, args: string[], state = new StateStore(), runtime: { ollamaTransport?: OllamaTransport } = {}): Promise<void> {
+export async function wrap(command: string, args: string[], state = new StateStore(), runtime: InternalRuntime = {}): Promise<void> {
   // Do not start an upstream process if persisted settings cannot be trusted.
   const initial = await state.readSettings();
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -164,9 +171,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }> => {
+      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
+        let reason: InferenceReason | undefined;
         try {
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
@@ -193,14 +201,16 @@ export async function wrap(command: string, args: string[], state = new StateSto
           if (entry.method === 'tools/list') {
             nextCatalog = discovered;
           }
-        } catch {
+        } catch (error) {
+          reason = trustedInferenceReason(error);
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
-        return { outgoing, nextCatalog };
+        return { outgoing, nextCatalog, reason };
       };
-      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }, outputReady = true): void => {
+      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }, outputReady = true): void => {
         let outgoing = computed.outgoing;
         let nextCatalog = computed.nextCatalog;
+        let reason = computed.reason;
         if (!outputReady || entry.controller.signal.aborted || entry.cancelled || failure || current.mode !== entry.settings.mode ||
             JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
             JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
@@ -208,12 +218,14 @@ export async function wrap(command: string, args: string[], state = new StateSto
             entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
+          reason = undefined;
         }
         let encoded = JSON.stringify(outgoing) + '\n';
         if (entry.settings.mode !== 'original' &&
             frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
+          reason = undefined;
           encoded = JSON.stringify(outgoing) + '\n';
         }
         if (pending.get(key) !== entry) return;
@@ -226,6 +238,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
         }
         if (entry.method === 'initialize' && typeof outgoing === 'object' && outgoing !== null && 'result' in outgoing) initialized = true;
         process.stdout.write(encoded);
+        if (reason && entry.method === 'tools/call' && entry.settings.mode === 'rules+ollama' && typeof entry.id === 'number' &&
+            Number.isSafeInteger(entry.id) && entry.id > 0 && !entry.cancelled && !entry.controller.signal.aborted && entry.generation === generation && !failure) {
+          try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason }); } catch { /* diagnostics never affect the wrapped path */ }
+        }
       };
       const computed = await compute();
       if (entry.settings.mode === 'original') await state.withSettingsForRelease((current) => release(current, computed));
