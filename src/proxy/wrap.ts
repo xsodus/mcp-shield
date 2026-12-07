@@ -171,9 +171,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }> => {
+      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
+        let reason: InferenceReason | undefined;
         try {
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
@@ -201,18 +202,15 @@ export async function wrap(command: string, args: string[], state = new StateSto
             nextCatalog = discovered;
           }
         } catch (error) {
-          const reason = trustedInferenceReason(error);
-          if (reason && entry.method === 'tools/call' && entry.settings.mode === 'rules+ollama' && !entry.cancelled && !entry.controller.signal.aborted && entry.generation === generation && !failure &&
-              typeof entry.id === 'number' && Number.isSafeInteger(entry.id) && entry.id > 0) {
-            try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason }); } catch { /* private diagnostics never affect blocking */ }
-          }
+          reason = trustedInferenceReason(error);
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
-        return { outgoing, nextCatalog };
+        return { outgoing, nextCatalog, reason };
       };
-      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined> }, outputReady = true): void => {
+      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }, outputReady = true): void => {
         let outgoing = computed.outgoing;
         let nextCatalog = computed.nextCatalog;
+        let reason = computed.reason;
         if (!outputReady || entry.controller.signal.aborted || entry.cancelled || failure || current.mode !== entry.settings.mode ||
             JSON.stringify(current.ollama ?? null) !== JSON.stringify(entry.settings.ollama ?? null) ||
             JSON.stringify(current.limits) !== JSON.stringify(entry.settings.limits) ||
@@ -220,12 +218,14 @@ export async function wrap(command: string, args: string[], state = new StateSto
             entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
+          reason = undefined;
         }
         let encoded = JSON.stringify(outgoing) + '\n';
         if (entry.settings.mode !== 'original' &&
             frameDeadlineExpired(frame.ingressAt, entry.settings.limits.responseDeadlineMs, performance.now())) {
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
           nextCatalog = undefined;
+          reason = undefined;
           encoded = JSON.stringify(outgoing) + '\n';
         }
         if (pending.get(key) !== entry) return;
@@ -238,6 +238,10 @@ export async function wrap(command: string, args: string[], state = new StateSto
         }
         if (entry.method === 'initialize' && typeof outgoing === 'object' && outgoing !== null && 'result' in outgoing) initialized = true;
         process.stdout.write(encoded);
+        if (reason && entry.method === 'tools/call' && entry.settings.mode === 'rules+ollama' && typeof entry.id === 'number' &&
+            Number.isSafeInteger(entry.id) && entry.id > 0 && !entry.cancelled && !entry.controller.signal.aborted && entry.generation === generation && !failure) {
+          try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason }); } catch { /* diagnostics never affect the wrapped path */ }
+        }
       };
       const computed = await compute();
       if (entry.settings.mode === 'original') await state.withSettingsForRelease((current) => release(current, computed));

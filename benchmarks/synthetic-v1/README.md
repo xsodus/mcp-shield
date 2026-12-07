@@ -52,16 +52,19 @@ Shutdown is best-effort and bounded; the runner does not independently attest a 
 
 ## Opt-in private reason replay
 
-The repository-only `private-replay-reasons.mjs` bootstrap is a separate operator
-diagnostic, not a published CLI command. After `npm run build`, run
-`node benchmarks/synthetic-v1/private-replay-reasons.mjs --local-only OUTPUT.json`
-with a fresh exclusive output path. It runs only `en-jwt-4` and `en-api-key-4`
-through the built `wrap()` path and a fixed in-process transport. With explicit
-opt-in it receives a nonce-validated fixed-enum reason over a private parent-child
-IPC channel; the synthetic upstream has no IPC channel. The report contains only
-fixture IDs, phase, action, and one of the trusted enum reasons or `unknown`.
-Missing, malformed, duplicate, late, unmatched, or callback-failure messages are
-treated as `unknown`; callback failures cannot change the generic blocked response.
-The default application CLI, MCP JSON-RPC, stdout/stderr, audit/config, and network
-behavior are unchanged. This is diagnostic recurrence evidence only, not a causal
-production report or a model-quality measurement.
+The existing real-STDIO targeted runner accepts an explicit diagnostics opt-in:
+`node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted --diagnostics OUTPUT.json`.
+It retains the pinned `qwen2.5:1.5b` model, full digest, fixed loopback readiness
+probe, both persisted modes, both first/repeat passes, and the built CLI/wrapper
+path. If readiness refuses, it writes an `UNAVAILABLE` report without metrics.
+
+With diagnostics enabled, the runner creates a nonce-validated private
+parent-child IPC channel for the wrapper process. The synthetic upstream receives
+no IPC channel. The report contains only fixture IDs, phase, action, and a trusted
+internal enum reason for a corresponding generic blocked response; if the event is
+missing, malformed, duplicate, late, unmatched, untrusted, over the bounded cap,
+or the channel disconnects, the cause is `unknown`. No expected reason is inferred
+from fixture identity, and no scripted transport is reachable from this command.
+The default targeted command and historical report remain unchanged. This is
+operator recurrence evidence only, not a production causal report or model-quality
+measurement.
