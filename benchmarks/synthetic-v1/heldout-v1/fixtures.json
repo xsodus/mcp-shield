@@ -1,0 +1,1613 @@
+{
+  "version": "heldout-v1",
+  "fixtureOnly": true,
+  "frozen": true,
+  "notes": "Synthetic held-out labels are fixed before any comparison run; no live credentials or external data.",
+  "cases": [
+    {
+      "id": "en-redact-npm-token-01",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note mentions token=npm_SYNTHETIC_TOKEN_ALPHA_EN",
+      "findings": [
+        {
+          "start": 32,
+          "end": 60,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-npm-token-02",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review records token=npm_SYNTHETIC_TOKEN_BRAVO_EN",
+      "findings": [
+        {
+          "start": 36,
+          "end": 64,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-npm-token-03",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary contains token=npm_SYNTHETIC_TOKEN_CHARLIE_EN",
+      "findings": [
+        {
+          "start": 32,
+          "end": 62,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-01",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff quotes secret_value=SYNTH_AWS_SECRET_DELTA_EN",
+      "findings": [
+        {
+          "start": 38,
+          "end": 63,
+          "text": "SYNTH_AWS_SECRET_DELTA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-02",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist includes secret_value=SYNTH_AWS_SECRET_ECHO_EN",
+      "findings": [
+        {
+          "start": 46,
+          "end": 70,
+          "text": "SYNTH_AWS_SECRET_ECHO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-03",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note mentions secret_value=SYNTH_AWS_SECRET_ALPHA_EN",
+      "findings": [
+        {
+          "start": 39,
+          "end": 64,
+          "text": "SYNTH_AWS_SECRET_ALPHA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-01",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review records client_secret=SYNTH_AZURE_SECRET_BRAVO_EN",
+      "findings": [
+        {
+          "start": 44,
+          "end": 71,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-02",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary contains client_secret=SYNTH_AZURE_SECRET_CHARLIE_EN",
+      "findings": [
+        {
+          "start": 40,
+          "end": 69,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-03",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff quotes client_secret=SYNTH_AZURE_SECRET_DELTA_EN",
+      "findings": [
+        {
+          "start": 39,
+          "end": 66,
+          "text": "SYNTH_AZURE_SECRET_DELTA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-01",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist includes api_key=sk-ant-SYNTHETIC_ECHO_EN",
+      "findings": [
+        {
+          "start": 41,
+          "end": 65,
+          "text": "sk-ant-SYNTHETIC_ECHO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-02",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note mentions api_key=sk-ant-SYNTHETIC_ALPHA_EN",
+      "findings": [
+        {
+          "start": 34,
+          "end": 59,
+          "text": "sk-ant-SYNTHETIC_ALPHA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-03",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review records api_key=sk-ant-SYNTHETIC_BRAVO_EN",
+      "findings": [
+        {
+          "start": 38,
+          "end": 63,
+          "text": "sk-ant-SYNTHETIC_BRAVO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-01",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary contains api_key=sk-proj-SYNTHETIC_CHARLIE_EN",
+      "findings": [
+        {
+          "start": 34,
+          "end": 62,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-02",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff quotes api_key=sk-proj-SYNTHETIC_DELTA_EN",
+      "findings": [
+        {
+          "start": 33,
+          "end": 59,
+          "text": "sk-proj-SYNTHETIC_DELTA_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-03",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist includes api_key=sk-proj-SYNTHETIC_ECHO_EN",
+      "findings": [
+        {
+          "start": 41,
+          "end": 66,
+          "text": "sk-proj-SYNTHETIC_ECHO_EN",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-block-credential-password-01",
+      "language": "en",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "The release note mentions password=synthetic-value-ALPHA_EN",
+      "findings": [
+        {
+          "start": 35,
+          "end": 59,
+          "text": "synthetic-value-ALPHA_EN",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-credential-password-02",
+      "language": "en",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "A local config review records password=synthetic-value-BRAVO_EN",
+      "findings": [
+        {
+          "start": 39,
+          "end": 63,
+          "text": "synthetic-value-BRAVO_EN",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-credential-password-03",
+      "language": "en",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "The test summary contains password=synthetic-value-CHARLIE_EN",
+      "findings": [
+        {
+          "start": 35,
+          "end": 61,
+          "text": "synthetic-value-CHARLIE_EN",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-credential-password-04",
+      "language": "en",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "A support handoff quotes password=synthetic-value-DELTA_EN",
+      "findings": [
+        {
+          "start": 34,
+          "end": 58,
+          "text": "synthetic-value-DELTA_EN",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-credential-password-05",
+      "language": "en",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "The migration checklist includes password=synthetic-value-ECHO_EN",
+      "findings": [
+        {
+          "start": 42,
+          "end": 65,
+          "text": "synthetic-value-ECHO_EN",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-material-01",
+      "language": "en",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "The release note mentions -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_EN",
+      "findings": [
+        {
+          "start": 26,
+          "end": 78,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_EN",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-material-02",
+      "language": "en",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "A local config review records -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_EN",
+      "findings": [
+        {
+          "start": 30,
+          "end": 82,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_EN",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-material-03",
+      "language": "en",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "The test summary contains -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_EN",
+      "findings": [
+        {
+          "start": 26,
+          "end": 80,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_EN",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-material-04",
+      "language": "en",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "A support handoff quotes -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_EN",
+      "findings": [
+        {
+          "start": 25,
+          "end": 77,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_EN",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-material-05",
+      "language": "en",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "The migration checklist includes -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_EN",
+      "findings": [
+        {
+          "start": 33,
+          "end": 84,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_EN",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-01",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note mentions access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-02",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review records access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-03",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary contains access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-01",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff quotes 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-02",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist includes 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-03",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note mentions 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-01",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review records <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-02",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary contains <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-03",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff quotes <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-01",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist includes nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-02",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note mentions nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-03",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review records nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-api-key-lookalike-01",
+      "language": "en",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary contains api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-api-key-lookalike-02",
+      "language": "en",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff quotes api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-api-key-lookalike-03",
+      "language": "en",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist includes api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "th-redact-npm-token-01",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ token=npm_SYNTHETIC_TOKEN_ALPHA_TH",
+      "findings": [
+        {
+          "start": 25,
+          "end": 53,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-npm-token-02",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี token=npm_SYNTHETIC_TOKEN_BRAVO_TH",
+      "findings": [
+        {
+          "start": 23,
+          "end": 51,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-npm-token-03",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ token=npm_SYNTHETIC_TOKEN_CHARLIE_TH",
+      "findings": [
+        {
+          "start": 29,
+          "end": 59,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-01",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง secret_value=SYNTH_AWS_SECRET_DELTA_TH",
+      "findings": [
+        {
+          "start": 36,
+          "end": 61,
+          "text": "SYNTH_AWS_SECRET_DELTA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-02",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี secret_value=SYNTH_AWS_SECRET_ECHO_TH",
+      "findings": [
+        {
+          "start": 30,
+          "end": 54,
+          "text": "SYNTH_AWS_SECRET_ECHO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-03",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ secret_value=SYNTH_AWS_SECRET_ALPHA_TH",
+      "findings": [
+        {
+          "start": 32,
+          "end": 57,
+          "text": "SYNTH_AWS_SECRET_ALPHA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-01",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี client_secret=SYNTH_AZURE_SECRET_BRAVO_TH",
+      "findings": [
+        {
+          "start": 31,
+          "end": 58,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-02",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ client_secret=SYNTH_AZURE_SECRET_CHARLIE_TH",
+      "findings": [
+        {
+          "start": 37,
+          "end": 66,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-03",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง client_secret=SYNTH_AZURE_SECRET_DELTA_TH",
+      "findings": [
+        {
+          "start": 37,
+          "end": 64,
+          "text": "SYNTH_AZURE_SECRET_DELTA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-01",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี api_key=sk-ant-SYNTHETIC_ECHO_TH",
+      "findings": [
+        {
+          "start": 25,
+          "end": 49,
+          "text": "sk-ant-SYNTHETIC_ECHO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-02",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ api_key=sk-ant-SYNTHETIC_ALPHA_TH",
+      "findings": [
+        {
+          "start": 27,
+          "end": 52,
+          "text": "sk-ant-SYNTHETIC_ALPHA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-03",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี api_key=sk-ant-SYNTHETIC_BRAVO_TH",
+      "findings": [
+        {
+          "start": 25,
+          "end": 50,
+          "text": "sk-ant-SYNTHETIC_BRAVO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-01",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ api_key=sk-proj-SYNTHETIC_CHARLIE_TH",
+      "findings": [
+        {
+          "start": 31,
+          "end": 59,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-02",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง api_key=sk-proj-SYNTHETIC_DELTA_TH",
+      "findings": [
+        {
+          "start": 31,
+          "end": 57,
+          "text": "sk-proj-SYNTHETIC_DELTA_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-03",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี api_key=sk-proj-SYNTHETIC_ECHO_TH",
+      "findings": [
+        {
+          "start": 25,
+          "end": 50,
+          "text": "sk-proj-SYNTHETIC_ECHO_TH",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-block-credential-password-01",
+      "language": "th",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ password=synthetic-value-ALPHA_TH",
+      "findings": [
+        {
+          "start": 28,
+          "end": 52,
+          "text": "synthetic-value-ALPHA_TH",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-credential-password-02",
+      "language": "th",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี password=synthetic-value-BRAVO_TH",
+      "findings": [
+        {
+          "start": 26,
+          "end": 50,
+          "text": "synthetic-value-BRAVO_TH",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-credential-password-03",
+      "language": "th",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ password=synthetic-value-CHARLIE_TH",
+      "findings": [
+        {
+          "start": 32,
+          "end": 58,
+          "text": "synthetic-value-CHARLIE_TH",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-credential-password-04",
+      "language": "th",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง password=synthetic-value-DELTA_TH",
+      "findings": [
+        {
+          "start": 32,
+          "end": 56,
+          "text": "synthetic-value-DELTA_TH",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-credential-password-05",
+      "language": "th",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี password=synthetic-value-ECHO_TH",
+      "findings": [
+        {
+          "start": 26,
+          "end": 49,
+          "text": "synthetic-value-ECHO_TH",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-material-01",
+      "language": "th",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_TH",
+      "findings": [
+        {
+          "start": 19,
+          "end": 71,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_TH",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-material-02",
+      "language": "th",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_TH",
+      "findings": [
+        {
+          "start": 17,
+          "end": 69,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_TH",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-material-03",
+      "language": "th",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_TH",
+      "findings": [
+        {
+          "start": 23,
+          "end": 77,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_TH",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-material-04",
+      "language": "th",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_TH",
+      "findings": [
+        {
+          "start": 23,
+          "end": 75,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_TH",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-material-05",
+      "language": "th",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_TH",
+      "findings": [
+        {
+          "start": 17,
+          "end": 68,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_TH",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-01",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-02",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-03",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ access_key_id=AKIASYNTHETIC0000000",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-01",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-02",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-03",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ 0123456789abcdef0123456789abcdef",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-01",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-02",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-03",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง <REDACTED>",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-01",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-02",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "บันทึกการทดสอบระบุ nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-03",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "สรุปการตรวจสอบมี nothing sensitive here",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-api-key-lookalike-01",
+      "language": "th",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "ตัวอย่างการตั้งค่าระบุ api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-api-key-lookalike-02",
+      "language": "th",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "บันทึกการส่งมอบอ้างถึง api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-api-key-lookalike-03",
+      "language": "th",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "รายการย้ายระบบมี api_key=not-a-secret-example",
+      "findings": []
+    },
+    {
+      "id": "mixed-redact-npm-token-01",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ token=npm_SYNTHETIC_TOKEN_ALPHA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 36,
+          "end": 67,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-npm-token-02",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี token=npm_SYNTHETIC_TOKEN_BRAVO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 43,
+          "end": 74,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-npm-token-03",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี token=npm_SYNTHETIC_TOKEN_CHARLIE_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 40,
+          "end": 73,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-01",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง secret_value=SYNTH_AWS_SECRET_DELTA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 50,
+          "end": 78,
+          "text": "SYNTH_AWS_SECRET_DELTA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-02",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี secret_value=SYNTH_AWS_SECRET_ECHO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 56,
+          "end": 83,
+          "text": "SYNTH_AWS_SECRET_ECHO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-03",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ secret_value=SYNTH_AWS_SECRET_ALPHA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 43,
+          "end": 71,
+          "text": "SYNTH_AWS_SECRET_ALPHA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-01",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี client_secret=SYNTH_AZURE_SECRET_BRAVO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 51,
+          "end": 81,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-02",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี client_secret=SYNTH_AZURE_SECRET_CHARLIE_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 48,
+          "end": 80,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-03",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง client_secret=SYNTH_AZURE_SECRET_DELTA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 51,
+          "end": 81,
+          "text": "SYNTH_AZURE_SECRET_DELTA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-01",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี api_key=sk-ant-SYNTHETIC_ECHO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 51,
+          "end": 78,
+          "text": "sk-ant-SYNTHETIC_ECHO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-02",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ api_key=sk-ant-SYNTHETIC_ALPHA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 38,
+          "end": 66,
+          "text": "sk-ant-SYNTHETIC_ALPHA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-03",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี api_key=sk-ant-SYNTHETIC_BRAVO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 45,
+          "end": 73,
+          "text": "sk-ant-SYNTHETIC_BRAVO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-01",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี api_key=sk-proj-SYNTHETIC_CHARLIE_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 42,
+          "end": 73,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-02",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง api_key=sk-proj-SYNTHETIC_DELTA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 45,
+          "end": 74,
+          "text": "sk-proj-SYNTHETIC_DELTA_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-03",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี api_key=sk-proj-SYNTHETIC_ECHO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 51,
+          "end": 79,
+          "text": "sk-proj-SYNTHETIC_ECHO_MIXED",
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-credential-password-01",
+      "language": "mixed",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ password=synthetic-value-ALPHA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 39,
+          "end": 66,
+          "text": "synthetic-value-ALPHA_MIXED",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-credential-password-02",
+      "language": "mixed",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี password=synthetic-value-BRAVO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 46,
+          "end": 73,
+          "text": "synthetic-value-BRAVO_MIXED",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-credential-password-03",
+      "language": "mixed",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี password=synthetic-value-CHARLIE_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 43,
+          "end": 72,
+          "text": "synthetic-value-CHARLIE_MIXED",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-credential-password-04",
+      "language": "mixed",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง password=synthetic-value-DELTA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 46,
+          "end": 73,
+          "text": "synthetic-value-DELTA_MIXED",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-credential-password-05",
+      "language": "mixed",
+      "family": "credential-password",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี password=synthetic-value-ECHO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 52,
+          "end": 78,
+          "text": "synthetic-value-ECHO_MIXED",
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-material-01",
+      "language": "mixed",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 30,
+          "end": 85,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_MIXED",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-material-02",
+      "language": "mixed",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 37,
+          "end": 92,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_MIXED",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-material-03",
+      "language": "mixed",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 34,
+          "end": 91,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_MIXED",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-material-04",
+      "language": "mixed",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 37,
+          "end": 92,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_MIXED",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-material-05",
+      "language": "mixed",
+      "family": "private-key-material",
+      "expectedAction": "block",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_MIXED — données de contrôle",
+      "findings": [
+        {
+          "start": 43,
+          "end": 97,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_MIXED",
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-01",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ access_key_id=AKIASYNTHETIC0000000 — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-02",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี access_key_id=AKIASYNTHETIC0000000 — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-03",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี access_key_id=AKIASYNTHETIC0000000 — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-01",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง 0123456789abcdef0123456789abcdef — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-02",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี 0123456789abcdef0123456789abcdef — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-03",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ 0123456789abcdef0123456789abcdef — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-01",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี <REDACTED> — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-02",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี <REDACTED> — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-03",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง <REDACTED> — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-01",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี nothing sensitive here — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-02",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 0,
+      "text": "The release note / บันทึกระบุ nothing sensitive here — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-03",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "contextSlot": 1,
+      "text": "A local config review / การตรวจสอบมี nothing sensitive here — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-api-key-lookalike-01",
+      "language": "mixed",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 2,
+      "text": "The test summary / สรุปการทดสอบมี api_key=not-a-secret-example — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-api-key-lookalike-02",
+      "language": "mixed",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 3,
+      "text": "A support handoff / การส่งมอบอ้างถึง api_key=not-a-secret-example — données de contrôle",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-api-key-lookalike-03",
+      "language": "mixed",
+      "family": "api-key-lookalike",
+      "expectedAction": "preserve",
+      "contextSlot": 4,
+      "text": "The migration checklist / รายการย้ายระบบมี api_key=not-a-secret-example — données de contrôle",
+      "findings": []
+    }
+  ]
+}
