@@ -37,7 +37,7 @@ describe('internal Ollama orchestration seam', () => {
     const sentSource = JSON.parse((JSON.parse(sent) as RequestBody).messages[1].content) as { field: string };
     expect(sentSource.field).toBe('[REDACTED]');
     expect(safe.get('/x')).toBe('[REDACTED]');
-    await expect(orchestrateOllamaField('synthetic-local', { path: '/x', text: 'password = synthetic-only' }, options(transport))).rejects.toThrow('Response blocked by credential finding');
+    await expect(orchestrateOllamaField('synthetic-local', { path: '/x', text: 'password = synthetic-only' }, options(transport))).rejects.toThrow('Invalid source-bound model finding');
     expect(calls).toBe(1);
   });
 

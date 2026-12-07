@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { verifySourceBoundFindings } from '../src/policy/source-bound.js';
+import { trustedInferenceReason } from '../src/inference/reasons.js';
 
 const source = (text: string, start = 0, end = text.length) => ({ sourceId: 'field-1', path: '/content/0/text', text, start, end });
 const finding = (sourceText: string, needle: string, type = 'token') => {
@@ -48,6 +49,50 @@ describe('source-bound model findings', () => {
     })).toThrow('Invalid source-bound');
   });
 
+  it('keeps invalid trusted source windows unbranded', () => {
+    let thrown: unknown;
+    try {
+      verifySourceBoundFindings(source('safe value', 5, 4), { sourceId: 'field-1', findings: [] });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({ message: 'Invalid source-bound model finding' });
+    expect(trustedInferenceReason(thrown)).toBeUndefined();
+  });
+
+  it('brands malformed model responses as invalid responses', () => {
+    let thrown: unknown;
+    try {
+      verifySourceBoundFindings(source('safe value'), { sourceId: 'field-1', findings: 'not-an-array' });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({ message: 'Invalid source-bound model finding' });
+    expect(trustedInferenceReason(thrown)).toBe('invalid-response');
+  });
+
+  it('brands valid-shape source identity and exact-text mismatches separately', () => {
+    let idMismatch: unknown;
+    try {
+      verifySourceBoundFindings(source('safe value'), { sourceId: 'other', findings: [] });
+    } catch (error) {
+      idMismatch = error;
+    }
+    expect(trustedInferenceReason(idMismatch)).toBe('source-verification-mismatch');
+
+    const text = 'safe model-only phrase';
+    const start = text.indexOf('model-only');
+    let textMismatch: unknown;
+    try {
+      verifySourceBoundFindings(source(text), {
+        sourceId: 'field-1', findings: [{ start, end: start + 10, type: 'token', text: 'wrong-echo' }],
+      });
+    } catch (error) {
+      textMismatch = error;
+    }
+    expect(trustedInferenceReason(textMismatch)).toBe('source-verification-mismatch');
+  });
+
   it('rejects surrogate-splitting and ambiguous overlaps but blocks credential findings', () => {
     const text = '🐘 secret-like';
     expect(() => verifySourceBoundFindings(source(text), {
@@ -61,6 +106,6 @@ describe('source-bound model findings', () => {
     const start = password.indexOf('password');
     expect(() => verifySourceBoundFindings(source(password), {
       sourceId: 'field-1', findings: [{ start, end: start + 8, type: 'password', text: 'password' }],
-    })).toThrow('Response blocked by credential finding');
+    })).toThrow('Invalid source-bound model finding');
   });
 });
