@@ -31,13 +31,17 @@ test('targeted STDIO corpus selects exactly the two gold IDs', async (t) => {
 test('targeted runner rejects malformed argv and refuses overwrite before loopback', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mcp-targeted-'));
   const output = join(dir, 'existing.json');
+  const unavailable = join(dir, 'unavailable.json');
   await writeFile(output, 'historical');
   const duplicate = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
   const reordered = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', output, '--targeted'], { encoding: 'utf8', timeout: 3000 });
   const overwrite = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
+  const failedReadiness = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', unavailable], { encoding: 'utf8', timeout: 3000 });
   assert.equal(duplicate.status, 2);
   assert.equal(reordered.status, 2);
-  assert.equal(overwrite.status, 2);
+  assert.equal(overwrite.status, 1);
+  assert.equal(failedReadiness.status, 1);
   assert.equal(await readFile(output, 'utf8'), 'historical');
+  await assert.rejects(() => readFile(unavailable, 'utf8'));
   await rm(dir, { recursive: true, force: true });
 });

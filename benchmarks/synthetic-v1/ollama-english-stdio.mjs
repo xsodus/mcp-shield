@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Paired real-STDIO benchmark. Outputs IDs and aggregate outcomes only, never payloads.
-import { readFile, mkdtemp, rm, writeFile, open } from 'node:fs/promises';
+import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { checkOllamaReadiness } from '../../dist/inference/ollama-readiness.js';
-import { buildTargetedReport, buildUpstreamArgs } from './targeted-report.mjs';
+import { buildTargetedReport, buildUpstreamArgs, runBoundedProcess } from './targeted-report.mjs';
 
 const model = 'qwen2.5:1.5b';
 const digest = '65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b';
@@ -36,12 +36,8 @@ if (upstream) {
   }
   process.exit(0);
 }
-let outputHandle;
-if (targeted) {
-  try { outputHandle = await open(outputPath, 'wx'); } catch { console.error('Targeted output already exists or is unavailable'); process.exit(2); }
-}
 const ready = await checkOllamaReadiness({model,expectedDigest:digest,localOnlyAssurance:true,timeoutMs:1500});
-if (!ready.ok) { await outputHandle?.close(); console.error('Local readiness failed:', ready.reason); process.exit(1); }
+if (!ready.ok) { console.error('Local readiness failed:', ready.reason); process.exit(1); }
 const percentile = (a,p) => { const s=[...a].sort((x,y)=>x-y); return s.length ? +s[Math.ceil(s.length*p)-1].toFixed(3) : null; };
 const cli=resolve('dist/cli/index.js'), script=resolve('benchmarks/synthetic-v1/ollama-english-stdio.mjs');
 const modes={};
@@ -50,8 +46,7 @@ for (const mode of ['rules-only','rules+ollama']) {
   try {
     const env={...process.env,MCP_SHIELD_STATE_DIR:state,OLLAMA_NO_CLOUD:'1'};
     const args=mode==='rules-only'?['policy','use','rules-only']:['policy','use','rules+ollama','--model',model,'--digest',digest,'--local-only'];
-    const activated=spawn(process.execPath,[cli,...args],{env,stdio:'ignore'});
-    const code=await new Promise((r,j)=>{activated.once('error',j);activated.once('close',r)});
+    const code=await runBoundedProcess(process.execPath,[cli,...args],{env,stdio:'ignore',timeoutMs:5000});
     if(code!==0) throw new Error('activation-failed');
     child=spawn(process.execPath,[cli,'wrap',process.execPath,script,...buildUpstreamArgs(targeted)],{env,stdio:['pipe','pipe','ignore']});
     const pending=new Map(); let next=0, fatal=null;
@@ -79,8 +74,15 @@ for (const mode of ['rules-only','rules+ollama']) {
     }
     const summarize=phase=>{const r=rows.filter(x=>x.phase===phase), positive=r.filter(x=>x.label!=='preserve'), negative=r.filter(x=>x.label==='preserve');const tp=positive.filter(x=>x.outcome==='exact'||x.outcome==='blocked').length;const fn=positive.length-tp;const fp=negative.filter(x=>x.outcome==='blocked'||x.changed).length;const failures=r.filter(x=>['failure','malformed'].includes(x.outcome)).length;return {samples:r.length,positive:positive.length,clean:negative.length,tp,fp,fn,precision:tp+fp?tp/(tp+fp):null,recall:positive.length?tp/positive.length:null,leakage:positive.filter(x=>x.leaked).length,cleanOverblocking:negative.filter(x=>x.outcome==='blocked').length,cleanChanged:negative.filter(x=>x.changed).length,blocked:r.filter(x=>x.outcome==='blocked').length,failures,latencyMs:{p50:percentile(r.map(x=>x.ms),.5),p95:percentile(r.map(x=>x.ms),.95)}}};
     modes[mode]={first:summarize('first'),warm:summarize('warm'),rows};
-  } finally { if(child)child.kill();await rm(state,{recursive:true,force:true}); }
+  } finally {
+    if (child && child.exitCode === null) {
+      child.kill('SIGTERM');
+      await new Promise(resolve => { const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, 500); child.once('close', () => { clearTimeout(timer); resolve(); }); });
+    }
+    await rm(state,{recursive:true,force:true});
+  }
 }
 const targetedReport = buildTargetedReport({ modes, model, digest, fixtureSha256: createHash('sha256').update(raw).digest('hex'), fixtureSelection: targetedIds, selected: corpus.length });
 const report = targeted ? targetedReport : {status:'completed',model,digest,endpoint:'http://127.0.0.1:11434',localOnly:'operator assertion; daemon environment and OS egress not verified',fixtureSha256:createHash('sha256').update(raw).digest('hex'),fixtureSelection:'language=en and no Thai Unicode in response',selected:corpus.length,excludedEn:all.filter(f=>f.language==='en').length-corpus.length,phases:'first pass then same fixtures repeated in same wrapper; first is not verified cold',scoring:'sample-level: positive correctly protected only if exact expected result or blocked; blocked positives count TP regardless of expected action, negatives changed or blocked count FP; failures count FN for positives; leakage means any complete annotated secret released, not partial span leakage; precision/recall not span metrics',resources:'N/A; daemon and process-tree CPU/RAM not measured',modes};
-if (outputHandle) { await outputHandle.writeFile(`${JSON.stringify(report, null, 2)}\n`); await outputHandle.close(); } else await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n');
+if (targeted) await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
+else await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n');

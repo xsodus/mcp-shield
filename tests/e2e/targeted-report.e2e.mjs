@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTargetedReport, buildUpstreamArgs, projectTargetedMode } from '../../benchmarks/synthetic-v1/targeted-report.mjs';
+import { buildTargetedReport, buildUpstreamArgs, projectTargetedMode, runBoundedProcess } from '../../benchmarks/synthetic-v1/targeted-report.mjs';
 
 test('targeted report projects only action and harness outcomes', () => {
   const projected = projectTargetedMode({ first: { latencyMs: { p50: 1, p95: 2 } }, rows: [
@@ -18,4 +18,8 @@ test('targeted report projects only action and harness outcomes', () => {
   assert.doesNotMatch(JSON.stringify(report), /\b(tp|fp|fn|precision|recall)\b/);
   assert.deepEqual(buildUpstreamArgs(true), ['--upstream', '--targeted']);
   assert.deepEqual(buildUpstreamArgs(false), ['--upstream']);
+});
+
+test('bounded activation helper terminates a hanging child', async () => {
+  await assert.rejects(() => runBoundedProcess(process.execPath, ['-e', 'setTimeout(() => {}, 10000)'], { stdio: 'ignore', timeoutMs: 20 }), /activation-timeout/);
 });
