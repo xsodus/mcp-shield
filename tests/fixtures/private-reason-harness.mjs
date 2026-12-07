@@ -17,8 +17,9 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
     const activation = spawnSync(process.execPath, [resolve('dist/cli/index.js'), 'policy', 'use', 'rules+ollama', '--model', 'synthetic-local', '--digest', digest, '--local-only'], { cwd: resolve('.'), env, stdio: 'ignore', timeout: 3000 });
     if (activation.error || activation.status !== 0) return { status: 'INCOMPLETE', modes: {} };
     child = fork(resolve('tests/fixtures/private-reason-wrapper.mjs'), [state, nonce, ...(diagnostics ? ['--diagnostics', `--event=${eventMode}`] : []), ...(transportError ? ['--transport-error'] : [])], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' });
-    const events = []; let overflow = false; let fatal;
+    const events = []; let overflow = false; let channelDisconnected = false; let closing = false; let fatal;
     if (diagnostics) child.on('message', message => { if (events.length >= 128 || JSON.stringify(message).length > 4096) overflow = true; else events.push(message); });
+    if (diagnostics) child.on('disconnect', () => { if (!closing) channelDisconnected = true; });
     const pending = new Map();
     const fail = error => { fatal ??= error; for (const entry of pending.values()) entry.reject(error); pending.clear(); };
     child.on('error', () => fail(new Error('spawn-error')));
@@ -46,9 +47,10 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
       if (response.error?.message !== 'Response blocked by MCP Shield.') return { status: 'INCOMPLETE', modes: {} };
       rows.push({ id: fixtureId, phase: 'first', label: 'redact', requestId: id, outcome: 'blocked', leaked: false, changed: false, ms: 0 });
     }
+    closing = true;
     child.stdin.end();
     await new Promise(resolveClose => { const timer = setTimeout(() => { child.kill('SIGKILL'); resolveClose(); }, 1000); child.once('close', () => { clearTimeout(timer); resolveClose(); }); });
-    const diagnosed = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow, requestRows }) : rows;
+    const diagnosed = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow: overflow || channelDisconnected, requestRows }) : rows;
     return { status: 'completed', modes: { 'rules+ollama': projectTargetedMode({ rows: diagnosed, first: { latencyMs: { p50: 0, p95: 0 } } }) } };
   } catch {
     return { status: 'INCOMPLETE', modes: {} };

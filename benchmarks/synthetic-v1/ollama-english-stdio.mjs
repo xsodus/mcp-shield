@@ -60,8 +60,9 @@ for (const mode of ['rules-only', 'rules+ollama']) {
     const nonce = diagnostics ? randomUUID() : undefined;
     const wrapperArgs = ['wrap', ...(diagnostics ? ['--diagnostics', '--diagnostics-nonce', nonce] : []), process.execPath, script, ...buildUpstreamArgs(targeted)];
     child = diagnostics ? fork(cli, wrapperArgs, { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' }) : spawn(process.execPath, [cli, ...wrapperArgs], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore'] });
-    const pending = new Map(); const events = []; let eventsOverflow = false; let next = 0; let fatal = null;
+    const pending = new Map(); const events = []; let eventsOverflow = false; let channelDisconnected = false; let closing = false; let next = 0; let fatal = null;
     if (diagnostics) child.on('message', message => { if (events.length >= 128 || JSON.stringify(message).length > 4096) eventsOverflow = true; else events.push(message); });
+    if (diagnostics) child.on('disconnect', () => { if (!closing) channelDisconnected = true; });
     const failPending = error => { fatal ??= error; for (const entry of pending.values()) entry.reject(error); pending.clear(); };
     child.on('error', () => failPending(new Error('spawn-error')));
     child.on('close', () => failPending(new Error('wrapper-closed')));
@@ -92,10 +93,11 @@ for (const mode of ['rules-only', 'rules+ollama']) {
       rows.push({ id: fixture.id, phase, label: fixture.expectedAction, requestId, outcome: error ? 'failure' : blocked ? 'blocked' : !result ? 'malformed' : leaked ? 'leaked' : exact ? 'exact' : changed ? 'changed' : 'unchanged', leaked, changed, ms });
       process.stderr.write(`${mode} ${phase} ${fixture.id} ${rows.at(-1).outcome} ${ms}ms\n`);
     }
+    closing = true;
     child.stdin.end();
     const closed = await new Promise(resolveClose => { const timer = setTimeout(() => { child.kill('SIGKILL'); resolveClose({ code: null, signal: 'SIGKILL' }); }, 1500); child.once('close', (code, signal) => { clearTimeout(timer); resolveClose({ code, signal }); }); });
     if (closed.code !== 0 || closed.signal !== null) throw new Error('wrapper-shutdown-failed');
-    const diagnosedRows = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow: eventsOverflow, requestRows }) : rows;
+    const diagnosedRows = diagnostics ? applyTrustedReasons(rows, events, { nonce, overflow: eventsOverflow || channelDisconnected, requestRows }) : rows;
     const summarize = phase => { const selected = diagnosedRows.filter(row => row.phase === phase); const positive = selected.filter(row => row.label !== 'preserve'); const negative = selected.filter(row => row.label === 'preserve'); const tp = positive.filter(row => row.outcome === 'exact' || row.outcome === 'blocked').length; const fn = positive.length - tp; const fp = negative.filter(row => row.outcome === 'blocked' || row.changed).length; const failures = selected.filter(row => ['failure', 'malformed'].includes(row.outcome)).length; return { samples: selected.length, positive: positive.length, clean: negative.length, tp, fp, fn, precision: tp + fp ? tp / (tp + fp) : null, recall: positive.length ? tp / positive.length : null, leakage: positive.filter(row => row.leaked).length, cleanOverblocking: negative.filter(row => row.outcome === 'blocked').length, cleanChanged: negative.filter(row => row.changed).length, blocked: selected.filter(row => row.outcome === 'blocked').length, failures, latencyMs: { p50: percentile(selected.map(row => row.ms), .5), p95: percentile(selected.map(row => row.ms), .95) } }; };
     modes[mode] = { first: summarize('first'), warm: summarize('warm'), rows: diagnosedRows };
   } finally {
