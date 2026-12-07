@@ -155,8 +155,8 @@ export async function requestTagsBody(options: OllamaOptions = {}): Promise<Uint
   if (options.signal?.aborted) throw new Error('Ollama request cancelled');
   const controller = new AbortController(); const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout; let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama readiness request failed')); }, limits.timeoutMs); });
-  const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { reject(trustedInferenceError('deadline', 'Ollama readiness request failed')); controller.abort(); }, limits.timeoutMs); });
+  const callerAbort = () => { cancelReject?.(new Error('cancelled')); controller.abort(); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
     const operation = (options.transport ?? directTransportFactory(options.requestFactory, limits.maxResponseBytes, '/api/tags'))(OLLAMA_TAGS_URL, {
@@ -189,8 +189,8 @@ export async function requestFindings(model: string, prompt: string, options: Ol
   const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout;
   let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama request failed')); }, limits.timeoutMs); });
-  const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { reject(trustedInferenceError('deadline', 'Ollama request failed')); controller.abort(); }, limits.timeoutMs); });
+  const callerAbort = () => { cancelReject?.(new Error('cancelled')); controller.abort(); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
     const operation = (options.transport ?? directTransportFactory(options.requestFactory, limits.maxResponseBytes))(OLLAMA_CHAT_URL, {
@@ -240,8 +240,8 @@ export async function requestBoundFindings(model: string, sourceId: string, sour
   if (options.signal?.aborted) throw new Error('Ollama request cancelled');
   const controller = new AbortController(); const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout; let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama request failed')); }, limits.timeoutMs); });
-  const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { reject(trustedInferenceError('deadline', 'Ollama request failed')); controller.abort(); }, limits.timeoutMs); });
+  const callerAbort = () => { cancelReject?.(new Error('cancelled')); controller.abort(); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
     const operation = (options.transport ?? directTransportFactory(options.requestFactory, limits.maxResponseBytes))(OLLAMA_CHAT_URL, {

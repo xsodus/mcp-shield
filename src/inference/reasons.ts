@@ -1,22 +1,12 @@
-const reasonBrand = Symbol('mcp-shield-inference-reason');
-
 export type InferenceReason = 'deadline' | 'invalid-response' | 'source-verification-mismatch';
+const trustedReasons = new WeakMap<object, InferenceReason>();
 
-export class TrustedInferenceError extends Error {
-  readonly reason: InferenceReason;
-  readonly [reasonBrand] = true;
-
-  constructor(reason: InferenceReason, message: string) {
-    super(message);
-    this.name = 'Error';
-    this.reason = reason;
-  }
-}
-
-export function trustedInferenceError(reason: InferenceReason, message: string): TrustedInferenceError {
-  return new TrustedInferenceError(reason, message);
+export function trustedInferenceError(reason: InferenceReason, message: string): Error {
+  const error = new Error(message);
+  trustedReasons.set(error, reason);
+  return error;
 }
 
 export function trustedInferenceReason(error: unknown): InferenceReason | undefined {
-  return error instanceof TrustedInferenceError && error[reasonBrand] === true ? error.reason : undefined;
+  return typeof error === 'object' && error !== null ? trustedReasons.get(error) : undefined;
 }

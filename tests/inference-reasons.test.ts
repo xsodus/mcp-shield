@@ -14,8 +14,14 @@ describe('internal inference reason signals', () => {
   it('classifies an owned deadline but not caller cancellation or arbitrary errors', async () => {
     const stalled = () => new Promise<never>(() => undefined);
     await expect(requestBoundFindings('local', 'source', 'safe', { allowedModel: 'local', timeoutMs: 5, transport: stalled })).rejects.toSatisfy(error => trustedInferenceReason(error) === 'deadline');
+    const signalAware = (_url: string, init: RequestInit) => new Promise<never>((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('transport aborted')), { once: true }));
+    await expect(requestBoundFindings('local', 'source', 'safe', { allowedModel: 'local', timeoutMs: 5, transport: signalAware })).rejects.toSatisfy(error => trustedInferenceReason(error) === 'deadline');
     const controller = new AbortController(); controller.abort();
     await expect(requestBoundFindings('local', 'source', 'safe', { allowedModel: 'local', signal: controller.signal })).rejects.toSatisfy(error => trustedInferenceReason(error) === undefined);
+    const inFlight = new AbortController();
+    const request = requestBoundFindings('local', 'source', 'safe', { allowedModel: 'local', signal: inFlight.signal, transport: signalAware });
+    inFlight.abort();
+    await expect(request).rejects.toSatisfy(error => trustedInferenceReason(error) === undefined);
     await expect(requestBoundFindings('local', 'source', 'safe', { allowedModel: 'local', transport: () => Promise.reject(new Error('deadline')) })).rejects.toSatisfy(error => trustedInferenceReason(error) === undefined);
   });
 
