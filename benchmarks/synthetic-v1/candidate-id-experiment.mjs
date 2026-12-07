@@ -3,11 +3,14 @@
 // is intentionally outside dist/ and is not part of the shipped CLI.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { inspect } from '../../dist/policy/response.js';
 import { defaultSettings } from '../../dist/storage/state.js';
 import { scanKnown } from '../../dist/scanner/known.js';
 
-const source = JSON.parse(await readFile(new URL('./fixtures.json', import.meta.url), 'utf8'));
+const fixtureRaw = await readFile(new URL('./fixtures.json', import.meta.url));
+const fixtureSha256 = createHash('sha256').update(fixtureRaw).digest('hex');
+const source = JSON.parse(fixtureRaw);
 const sourceById = new Map(source.fixtures.map(fixture => [fixture.id, fixture]));
 const frozenPlan = Object.freeze([
   ['en-api-key-1', 'en', 'redact'], ['th-api-key-1', 'th', 'redact'], ['mixed-api-key-1', 'mixed', 'redact'],
@@ -46,8 +49,8 @@ export function enumerateCandidates(text) {
   return candidates;
 }
 
-function deterministicFindings(text) {
-  try { return scanKnown(text); } catch { return []; }
+function deterministicScan(text) {
+  try { return { findings: scanKnown(text), blocked: false }; } catch { return { findings: [], blocked: true }; }
 }
 
 function replaceWithIds(text, candidates) {
@@ -64,8 +67,16 @@ function mapOffset(offset, deterministic) {
   return mapped;
 }
 
-function applyAdditionalRedactions(outputText, originalText, deterministic, spans) {
-  const additions = spans.filter(span => !deterministic.some(finding => span.start < finding.end && span.end > finding.start));
+export function countExactReachable(candidates, spans) {
+  return spans.filter(span => candidates.some(candidate => candidate.start === span.start && candidate.end === span.end)).length;
+}
+
+export function applyAdditionalRedactions(outputText, originalText, deterministic, spans) {
+  for (const span of spans) {
+    const overlap = deterministic.find(finding => span.start < finding.end && span.end > finding.start);
+    if (overlap && (span.start !== overlap.start || span.end !== overlap.end)) throw new Error('span-overlap');
+  }
+  const additions = spans.filter(span => !deterministic.some(finding => span.start === finding.start && span.end === finding.end));
   let safe = outputText;
   for (const span of [...additions].sort((a, b) => b.start - a.start)) {
     const start = mapOffset(span.start, deterministic); const end = mapOffset(span.end, deterministic);
@@ -104,11 +115,12 @@ function makeCannedCandidateClassifier(oracle, fault = 'none') {
 
 function runRules(fixture) {
   const response = { jsonrpc: '2.0', id: 1, result: textResponse(fixture.text) };
+  const scan = deterministicScan(fixture.text);
   try {
     const output = inspect(response, 'tools/call', rulesSettings, new Map());
-    return { action: 'release', output, deterministic: deterministicFindings(fixture.text) };
+    return { action: 'release', output, deterministic: scan.findings };
   } catch {
-    return { action: 'block', output: null, deterministic: [] };
+    return { action: scan.blocked ? 'block' : 'blocked-by-error', output: null, deterministic: scan.findings };
   }
 }
 
@@ -117,15 +129,17 @@ function evaluateCase(fixture, fault = 'none', injectedClassifier) {
   const rules = runRules(fixture);
   const gold = fixture.findings;
   const baseText = rules.output?.result?.content?.[0]?.text;
-  const spanAction = expected === 'block' ? 'block' : rules.action === 'block' ? 'block' : 'release';
+  const spanActionInitial = expected === 'block' ? 'block' : rules.action === 'block' ? 'block' : 'release';
   const deterministic = rules.deterministic;
-  const spanText = spanAction === 'release' ? applyAdditionalRedactions(baseText, fixture.text, deterministic, gold) : null;
+  let spanAction = spanActionInitial; let spanText = null; let spanFailure = null;
+  try { if (spanAction === 'release') spanText = applyAdditionalRedactions(baseText, fixture.text, deterministic, gold); }
+  catch { spanAction = 'blocked-by-error'; spanFailure = 'span-verification-failure'; }
   const mode = (action, text, exact) => ({ action, exact, leaked: typeof text === 'string' && gold.some(finding => text.includes(finding.text)), changed: typeof text === 'string' && text !== fixture.text });
   const rulesMode = mode(rules.action, baseText, expected === 'block' ? rules.action === 'block' : rules.action === 'release' && equalJson(rules.output?.result, fixture.expectedResponse));
   const spanMode = mode(spanAction, spanText, expected === 'block' ? spanAction === 'block' : equalJson(spanText, fixture.expectedResponse?.content?.[0]?.text));
-  if (rules.action === 'block') {
+  if (rules.action === 'block' || rules.action === 'blocked-by-error') {
     return { id: fixture.id, language: fixture.language, expected, rules: rulesMode, modelSpan: spanMode,
-      candidateId: { action: 'block', exact: true, failure: null, candidateCount: 0, candidateGoldCoverage: 0, classifierContextBytes: 0, classifierVerdictCount: 0 }, expectedGoldSpans: gold.length, unresolvedGoldSpans: 0, wallMs: 0 };
+      candidateId: { action: rules.action, exact: expected === rules.action, failure: rules.action === 'blocked-by-error' ? 'rules-failure' : null, candidateCount: 0, candidateGoldCoverage: 0, unresolvedCandidateCoverage: 0, classifierContextBytes: 0, classifierVerdictCount: 0 }, expectedGoldSpans: gold.length, unresolvedGoldSpans: 0, wallMs: 0, spanFailure };
   }
   let candidates = []; let context = ''; let candidateAction = 'release'; let candidateText = null; let failure = null; let verdicts = [];
   const candidateStart = process.hrtime.bigint();
@@ -143,11 +157,12 @@ function evaluateCase(fixture, fault = 'none', injectedClassifier) {
     candidateAction = 'blocked-by-error'; failure = 'invalid-or-unavailable-verdict';
   }
   const candidateMs = Number(process.hrtime.bigint() - candidateStart) / 1e6;
-  const covered = candidates.filter(candidate => gold.some(finding => finding.start === candidate.start && finding.end === candidate.end)).length;
+  const unresolved = gold.filter(finding => !deterministic.some(known => finding.start < known.end && finding.end > known.start));
+  const covered = countExactReachable(candidates, gold); const unresolvedCovered = countExactReachable(candidates, unresolved);
   const candidateMode = mode(candidateAction, candidateText, expected === 'block' ? candidateAction === 'block' : candidateAction === 'release' && equalJson(candidateText, fixture.expectedResponse?.content?.[0]?.text));
   return {
-    id: fixture.id, language: fixture.language, expected, rules: rulesMode, modelSpan: spanMode, candidateId: { ...candidateMode, failure, candidateCount: candidates.length, candidateGoldCoverage: covered, classifierContextBytes: Buffer.byteLength(context, 'utf8'), classifierVerdictCount: verdicts.length },
-    expectedGoldSpans: gold.length, unresolvedGoldSpans: gold.filter(finding => !deterministic.some(known => finding.start < known.end && finding.end > known.start)).length, wallMs: +candidateMs.toFixed(3),
+    id: fixture.id, language: fixture.language, expected, rules: rulesMode, modelSpan: { ...spanMode, failure: spanFailure }, candidateId: { ...candidateMode, failure, candidateCount: candidates.length, candidateGoldCoverage: covered, unresolvedCandidateCoverage: unresolvedCovered, classifierContextBytes: Buffer.byteLength(context, 'utf8'), classifierVerdictCount: verdicts.length },
+    expectedGoldSpans: gold.length, unresolvedGoldSpans: unresolved.length, wallMs: +candidateMs.toFixed(3),
   };
 }
 
@@ -171,8 +186,9 @@ export async function runExperiment({ fault = 'none', classifier } = {}) {
   const rows = cases.map(fixture => evaluateCase(fixture, fault, classifier));
   const goldByStratum = new Map();
   for (const fixture of cases) for (const finding of fixture.findings) {
-    const key = `${fixture.language}:${fixture.expectedAction}`; const entry = goldByStratum.get(key) ?? { reachable: 0, total: 0 }; entry.total += 1; goldByStratum.set(key, entry);
-    if (enumerateCandidates(fixture.text).some(candidate => candidate.start === finding.start && candidate.end === finding.end)) entry.reachable += 1;
+    const key = `${fixture.language}:${fixture.expectedAction}`; const entry = goldByStratum.get(key) ?? { reachable: 0, total: 0, unmeasured: 0 }; goldByStratum.set(key, entry);
+    try { if (countExactReachable(enumerateCandidates(fixture.text), [finding]) === 1) entry.reachable += 1; entry.total += 1; }
+    catch { entry.unmeasured += 1; }
   }
   const allGold = [...goldByStratum.values()].reduce((sum, value) => sum + value.total, 0);
   const reachable = [...goldByStratum.values()].reduce((sum, value) => sum + value.reachable, 0);
@@ -181,9 +197,9 @@ export async function runExperiment({ fault = 'none', classifier } = {}) {
   const rawCeiling = Object.fromEntries([...goldByStratum.entries()].map(([key, value]) => [key, { ...value, ratio: value.total ? value.reachable / value.total : null }]));
   const postRulesRows = rows.filter(row => row.rules.action === 'release');
   const postRulesGold = postRulesRows.reduce((sum, row) => sum + row.unresolvedGoldSpans, 0);
-  const postRulesReachable = postRulesRows.filter(row => row.unresolvedGoldSpans > 0).reduce((sum, row) => sum + row.candidateId.candidateGoldCoverage, 0);
+  const postRulesReachable = postRulesRows.filter(row => row.unresolvedGoldSpans > 0).reduce((sum, row) => sum + row.candidateId.unresolvedCandidateCoverage, 0);
   return { version: 1, experiment: 'candidate-id-hermetic', fixtureOnly: true, modelAccuracy: false,
-    trial: { fixtureSet: source.version, frozen: true, caseIds: cases.map(fixture => fixture.id), languages: ['en', 'th', 'mixed'], eligibility: { rulesProtectedAllSelected: postRulesGold === 0, postRulesUnresolvedCases: postRulesRows.filter(row => row.unresolvedGoldSpans > 0).map(row => row.id), coverageOnlyCases: rows.filter(row => row.expected === 'block' && row.rules.action === 'release').map(row => row.id) }, heldOut: 'No tuning or discovery changes are made from this fixed evaluation subset.' },
+    trial: { fixtureSet: source.version, fixtureSha256, frozen: true, caseIds: cases.map(fixture => fixture.id), languages: ['en', 'th', 'mixed'], eligibility: { rulesProtectedAllSelected: postRulesGold === 0, postRulesUnresolvedCases: postRulesRows.filter(row => row.unresolvedGoldSpans > 0).map(row => row.id), coverageOnlyCases: rows.filter(row => row.expected === 'block' && row.rules.action === 'release').map(row => row.id) }, heldOut: 'No tuning or discovery changes are made from this fixed evaluation subset.' },
     candidateEnumeration: { boundaryPolicy: 'bounded exact UTF-16 spans from deterministic token-shaped candidates; candidate IDs are per-field opaque IDs and never coordinates', maxCandidates, maxCandidateTextBytes, context: 'classifier receives only fieldId, bounded masked context, and opaque candidateIds; source values, coordinates, and gold structures never cross the seam' },
     candidateRecallCeiling: { rawAll: { reachable, goldSpans: allGold, ratio: allGold ? reachable / allGold : null, byStratum: rawCeiling }, postRulesUnresolved: { reachable: postRulesReachable, goldSpans: postRulesGold, ratio: postRulesGold ? postRulesReachable / postRulesGold : null, note: 'Only annotated spans unresolved after deterministic Rules-only preflight are eligible for added-coverage measurement.' } },
     modes: { rulesOnly: summarize(rows, 'rules'), modelSpanGoldUpperBound: { ...summarize(rows, 'modelSpan'), note: 'Existing fixture gold spans applied after deterministic preflight; this is a gold-span upper-bound comparator, not a model run.' }, candidateIdCanned: summarize(rows, 'candidateId') },

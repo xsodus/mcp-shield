@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enumerateCandidates, runExperiment } from '../../benchmarks/synthetic-v1/candidate-id-experiment.mjs';
+import { applyAdditionalRedactions, countExactReachable, enumerateCandidates, runExperiment } from '../../benchmarks/synthetic-v1/candidate-id-experiment.mjs';
 
 test('candidate-ID experiment is frozen, bounded, and reports only safe outcomes', async () => {
   const report = await runExperiment();
   assert.equal(report.fixtureOnly, true);
   assert.equal(report.modelAccuracy, false);
   assert.equal(report.trial.frozen, true);
+  assert.equal(report.trial.fixtureSha256, '41bb28285e52e9986c184507cfca4ca155c3cb3ce3ddc4bf2ce506455b42c1e8');
   assert.equal(report.trial.caseIds.length, 10);
   assert.equal(report.candidateRecallCeiling.rawAll.goldSpans, 8);
   assert.equal(report.candidateRecallCeiling.rawAll.reachable, 7);
@@ -51,4 +52,10 @@ test('invalid candidate verdicts become blocked-by-error, never clean detection'
 test('candidate enumeration cap is explicit and bounded', () => {
   const text = Array.from({ length: 65 }, (_, index) => `candidate${index}abcdefgh`).join(' ');
   assert.throws(() => enumerateCandidates(text), /candidate-cap/);
+});
+
+test('post-rules ceiling counts whole exact spans and rejects partial overlap', () => {
+  const candidates = [{ id: 'candidate-1', start: 0, end: 3 }, { id: 'candidate-2', start: 10, end: 13 }];
+  assert.equal(countExactReachable(candidates, [{ start: 0, end: 3, text: 'one' }, { start: 5, end: 8, text: 'two' }]), 1);
+  assert.throws(() => applyAdditionalRedactions('one two', 'one two', [{ start: 0, end: 3, text: 'one' }], [{ start: 2, end: 5, text: 'e t' }]), /span-overlap/);
 });
