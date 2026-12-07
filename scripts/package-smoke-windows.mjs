@@ -117,6 +117,7 @@ try {
   console.log('PASS: Windows packed install launcher and Rules-only STDIO protocol smoke');
 } catch (error) {
   const detail = String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 2000);
+  writeFileSync(join(repo, 'windows-smoke-diagnostic.txt'), detail);
   console.error(`::error title=Windows package smoke::${detail}`);
   throw error;
 } finally {
