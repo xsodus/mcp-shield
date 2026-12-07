@@ -45,6 +45,28 @@ evidence record.
 
 After `npm run build`, `node benchmarks/synthetic-v1/paired-wrapper.mjs [OUTPUT.json]` runs a small curated paired set through the built Rules-only policy and built Rules + Ollama orchestration path using an injected canned transport. Each oracle span is asserted against the exact expected post-preflight field text; known tokens already removed produce an empty oracle finding set, while model-only and shifted mixed cases use explicit bounded echoes. It calls the built inspect policy functions directly: it is not a network, Ollama-daemon, STDIO-wrapper, or held-out inference run. The report separates exact block/no-release and expected-response counts from block-classification precision/recall/F1; credential-span metrics are explicitly not computed. First/repeat p50/p95 timings are sequential runs in one Node process, not cold starts, and RAM is process-scoped `resourceUsage().maxRSS`. Unsupported structured representations and unsupported fixture finding types are counted with bounded per-language sample IDs, and a malformed oracle fixture is listed separately from quality totals. Contextual rows are fixture-oracle-only, not model accuracy or local-daemon qualification; timeouts are not exercised. Structured and true-daemon acceptance remain open for M04.
 
+## Candidate-ID experiment
+
+`candidate-id-experiment.mjs` is a separate hermetic research harness for a
+deterministic candidate-enumeration design. It compares Rules-only, the
+existing fixture-span oracle, and a strict canned candidate-ID classifier on a
+frozen English/Thai/mixed trial. Candidate values are replaced by bounded
+per-field opaque IDs before the classifier sees the context. The report is
+fixture-only: it includes candidate-recall ceiling, exact actions,
+false-negative/false-positive case outcomes, operational/no-result blocks, and
+harness timing, but no source text or model-quality claim.
+
+Run it only after building, writing a new output path when saving evidence:
+
+```sh
+node benchmarks/synthetic-v1/candidate-id-experiment.mjs
+node benchmarks/synthetic-v1/candidate-id-experiment.mjs /tmp/candidate-id-v1.json
+```
+
+The full limitations and the approved real-local-Ollama follow-up are in
+[`candidate-id/README.md`](candidate-id/README.md). This experiment does not
+call Ollama, use network or Slack, or overwrite historical evidence.
+
 ## Paired real-STDIO targeted run
 
 After `npm run build`, an operator with the pinned local Ollama model may run `node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted OUTPUT.json`. Targeted mode selects exactly `en-jwt-4` and `en-api-key-4`, validates unique corpus selection, and sends both modes through the existing built CLI/STDIO path for first and repeat passes. Output contains only fixed IDs and outcomes: strict gold-action match, observed operational block, and `cause: "unknown"` because no private causal channel is inferred. It does not report detection precision/recall. The normal command and its historical output remain unchanged. No daemon, model, Slack, or live data is used by CI.
