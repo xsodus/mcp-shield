@@ -6,6 +6,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { publishTargetedReport, runTargetedPreflight } from '../../benchmarks/synthetic-v1/targeted-executor.mjs';
 
 test('targeted STDIO corpus selects exactly the two gold IDs', async (t) => {
   const child = spawn(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--upstream', '--targeted'], { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -35,13 +36,15 @@ test('targeted runner rejects malformed argv and refuses overwrite before loopba
   await writeFile(output, 'historical');
   const duplicate = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
   const reordered = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', output, '--targeted'], { encoding: 'utf8', timeout: 3000 });
-  const overwrite = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
-  const failedReadiness = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', unavailable], { encoding: 'utf8', timeout: 3000 });
   assert.equal(duplicate.status, 2);
   assert.equal(reordered.status, 2);
-  assert.equal(overwrite.status, 1);
-  assert.equal(failedReadiness.status, 1);
   assert.equal(await readFile(output, 'utf8'), 'historical');
+  const preflight = await runTargetedPreflight({ readiness: async () => ({ ok: false, reason: 'synthetic-unavailable' }) });
+  assert.deepEqual(preflight, { ok: false, error: 'Local readiness failed: synthetic-unavailable' });
   await assert.rejects(() => readFile(unavailable, 'utf8'));
+  await assert.rejects(() => publishTargetedReport(output, { version: 2 }, { exclusive: true }), error => error.code === 'EEXIST');
+  assert.equal(await readFile(output, 'utf8'), 'historical');
+  await publishTargetedReport(unavailable, { version: 2, status: 'completed' }, { exclusive: true });
+  assert.deepEqual(JSON.parse(await readFile(unavailable, 'utf8')), { version: 2, status: 'completed' });
   await rm(dir, { recursive: true, force: true });
 });

@@ -48,3 +48,4 @@ After `npm run build`, `node benchmarks/synthetic-v1/paired-wrapper.mjs [OUTPUT.
 ## Paired real-STDIO targeted run
 
 After `npm run build`, an operator with the pinned local Ollama model may run `node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted OUTPUT.json`. Targeted mode selects exactly `en-jwt-4` and `en-api-key-4`, validates unique corpus selection, and sends both modes through the existing built CLI/STDIO path for first and repeat passes. Output contains only fixed IDs and outcomes: strict gold-action match, observed operational block, and `cause: "unknown"` because no private causal channel is inferred. It does not report detection precision/recall. The normal command and its historical output remain unchanged. No daemon, model, Slack, or live data is used by CI.
+Shutdown is best-effort and bounded; the runner does not independently attest a close acknowledgment.

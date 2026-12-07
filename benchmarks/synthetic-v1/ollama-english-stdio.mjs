@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Paired real-STDIO benchmark. Outputs IDs and aggregate outcomes only, never payloads.
-import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { checkOllamaReadiness } from '../../dist/inference/ollama-readiness.js';
 import { buildTargetedReport, buildUpstreamArgs, runBoundedProcess } from './targeted-report.mjs';
+import { publishTargetedReport, runTargetedPreflight } from './targeted-executor.mjs';
 
 const model = 'qwen2.5:1.5b';
 const digest = '65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b';
@@ -36,8 +37,8 @@ if (upstream) {
   }
   process.exit(0);
 }
-const ready = await checkOllamaReadiness({model,expectedDigest:digest,localOnlyAssurance:true,timeoutMs:1500});
-if (!ready.ok) { console.error('Local readiness failed:', ready.reason); process.exit(1); }
+const preflight = await runTargetedPreflight({ readiness: () => checkOllamaReadiness({model,expectedDigest:digest,localOnlyAssurance:true,timeoutMs:1500}) });
+if (!preflight.ok) { console.error(preflight.error); process.exit(1); }
 const percentile = (a,p) => { const s=[...a].sort((x,y)=>x-y); return s.length ? +s[Math.ceil(s.length*p)-1].toFixed(3) : null; };
 const cli=resolve('dist/cli/index.js'), script=resolve('benchmarks/synthetic-v1/ollama-english-stdio.mjs');
 const modes={};
@@ -84,5 +85,4 @@ for (const mode of ['rules-only','rules+ollama']) {
 }
 const targetedReport = buildTargetedReport({ modes, model, digest, fixtureSha256: createHash('sha256').update(raw).digest('hex'), fixtureSelection: targetedIds, selected: corpus.length });
 const report = targeted ? targetedReport : {status:'completed',model,digest,endpoint:'http://127.0.0.1:11434',localOnly:'operator assertion; daemon environment and OS egress not verified',fixtureSha256:createHash('sha256').update(raw).digest('hex'),fixtureSelection:'language=en and no Thai Unicode in response',selected:corpus.length,excludedEn:all.filter(f=>f.language==='en').length-corpus.length,phases:'first pass then same fixtures repeated in same wrapper; first is not verified cold',scoring:'sample-level: positive correctly protected only if exact expected result or blocked; blocked positives count TP regardless of expected action, negatives changed or blocked count FP; failures count FN for positives; leakage means any complete annotated secret released, not partial span leakage; precision/recall not span metrics',resources:'N/A; daemon and process-tree CPU/RAM not measured',modes};
-if (targeted) await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
-else await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n');
+await publishTargetedReport(outputPath, report, { exclusive: targeted });

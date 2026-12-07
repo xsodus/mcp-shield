@@ -7,7 +7,7 @@ export function projectTargetedMode(value) {
 
 export function buildTargetedReport({ modes, model, digest, fixtureSha256, fixtureSelection, selected }) {
   const projected = Object.fromEntries(Object.entries(modes).map(([name, value]) => [name, projectTargetedMode(value)]));
-  return { version: 2, status: Object.values(projected).some(value => value.harnessFailures > 0) ? 'INCOMPLETE' : 'completed', model, digest, endpoint: 'http://127.0.0.1:11434', localOnly: 'operator assertion; daemon environment and OS egress not verified', fixtureSha256, fixtureSelection, selected, phases: 'first then repeat through the same built CLI/STDIO path; first is not verified cold', scoring: 'strict gold-action match only; operationalBlock records an observed whole-response block; cause is unknown without a private trusted diagnostic channel', modes: projected };
+  return { version: 2, status: Object.values(projected).some(value => value.harnessFailures > 0) ? 'INCOMPLETE' : 'completed', model, digest, endpoint: 'http://127.0.0.1:11434', localOnly: 'operator assertion; daemon environment and OS egress not verified', fixtureSha256, fixtureSelection, selected, phases: 'first then repeat through the same built CLI/STDIO path; first is not verified cold', scoring: 'strict gold-action match only; operationalBlock records an observed whole-response block; cause is unknown without a private trusted diagnostic channel', teardown: 'best-effort bounded child shutdown; close acknowledgment is not independently verified', modes: projected };
 }
 
 export function buildUpstreamArgs(targeted) {
