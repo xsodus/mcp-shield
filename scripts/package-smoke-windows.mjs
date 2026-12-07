@@ -29,10 +29,8 @@ const env = {
 writeFileSync(env.npm_config_userconfig, '');
 const npm = 'npm.cmd';
 const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
-const diagnosticPath = join(repo, 'windows-smoke-diagnostic.txt');
-const mark = (stage) => { writeFileSync(diagnosticPath, stage); console.log(`::notice title=Windows smoke stage::${stage}`); };
+const mark = (stage) => console.log(`Windows smoke stage: ${stage}`);
 mark('started');
-let failed = false;
 
 function run(command, args, options = {}) {
   const shell = command.endsWith('.cmd');
@@ -131,12 +129,9 @@ try {
   }
   console.log('PASS: Windows packed install launcher and Rules-only STDIO protocol smoke');
 } catch (error) {
-  failed = true;
   const detail = String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 2000);
-  writeFileSync(join(repo, 'windows-smoke-diagnostic.txt'), detail);
-  console.error(`::error title=Windows package smoke::${detail}`);
+  console.error(`Windows package smoke failed: ${detail}`);
   throw error;
 } finally {
-  if (!failed) rmSync(diagnosticPath, { force: true });
   rmSync(temp, { recursive: true, force: true });
 }
