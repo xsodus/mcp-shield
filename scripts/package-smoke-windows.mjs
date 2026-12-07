@@ -51,6 +51,7 @@ function request(child, method, params, id) {
     let settled = false;
     let buffer = '';
     const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('stdio request timeout')); } }, 15_000);
+    const onError = (error) => { if (settled) return; settled = true; clearTimeout(timer); child.stdout.off('data', onData); reject(error); };
     const onData = (chunk) => {
       buffer += chunk.toString('utf8');
       const lines = buffer.split(/\r?\n/);
@@ -62,10 +63,12 @@ function request(child, method, params, id) {
         settled = true;
         clearTimeout(timer);
         child.stdout.off('data', onData);
+        child.off('error', onError);
         resolveRequest(message);
       }
     };
     child.stdout.on('data', onData);
+    child.once('error', onError);
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
   });
 }
