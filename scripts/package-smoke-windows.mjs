@@ -33,7 +33,7 @@ const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: options.cwd ?? repo, env, encoding: 'utf8', timeout: options.timeout ?? 120_000, windowsHide: true, shell: command.endsWith('.cmd') });
   if (result.error) throw result.error;
-  assert.equal(result.status, options.status ?? 0, `${command} ${args.join(' ')} failed`);
+  assert.equal(result.status, options.status ?? 0, `${command} ${args.join(' ')} failed: ${(result.stderr ?? '').slice(-2000)}`);
   return result;
 }
 
@@ -113,6 +113,10 @@ try {
     }
   }
   console.log('PASS: Windows packed install launcher and Rules-only STDIO protocol smoke');
+} catch (error) {
+  const detail = String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 2000);
+  console.error(`::error title=Windows package smoke::${detail}`);
+  throw error;
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
