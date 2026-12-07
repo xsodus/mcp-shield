@@ -1,14 +1,11 @@
 #!/usr/bin/env node
-import { Command, Option } from 'commander';
+import { Command } from 'commander';
 import { wrap } from '../proxy/wrap.js';
 import { createInterface } from 'node:readline/promises';
 import { StateError, StateStore } from '../storage/state.js';
 import { PREVIEW_ERROR, previewJsonMcpConfigFile } from '../integrations/json-config-preview.js';
 import { renderStatus, readStatus } from './status.js';
 import { isValidOllamaDigest, isValidOllamaModelSelector } from '../inference/ollama-readiness.js';
-import type { InferenceReason } from '../inference/reasons.js';
-
-type DiagnosticsRuntime = { inferenceReasonSink?: (event: { requestId: number; method: 'tools/call'; reason: InferenceReason }) => void };
 
 const program = new Command();
 program.name('mcp-shield').description('Protect credentials in local MCP server responses').version('0.1.0-alpha.0');
@@ -74,21 +71,9 @@ program.command('policy').command('use').argument('<mode>').option('--model <nam
 program.command('wrap', { hidden: true })
   .argument('<command>')
   .argument('[args...]')
-  .addOption(new Option('--diagnostics').hideHelp())
-  .addOption(new Option('--diagnostics-nonce <nonce>').hideHelp())
   .allowUnknownOption()
-  .action(async (command: string, args: string[], options: { diagnostics?: boolean; diagnosticsNonce?: string }) => {
-    const diagnostics = options.diagnostics === true;
-    const nonce = options.diagnosticsNonce;
-    if (diagnostics && (!nonce || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(nonce) || typeof process.send !== 'function')) {
-      process.stderr.write('MCP Shield diagnostics unavailable.\n');
-      process.exitCode = 2;
-      return;
-    }
-    const inferenceReasonSink: DiagnosticsRuntime['inferenceReasonSink'] = diagnostics ? (event) => {
-      try { if (process.connected) process.send?.({ kind: 'mcp-shield-inference-reason', nonce, event }); } catch { /* diagnostics never affect the wrapped path */ }
-    } : undefined;
-    try { await wrap(command, args, undefined, diagnostics ? { inferenceReasonSink } : undefined); }
+  .action(async (command: string, args: string[]) => {
+    try { await wrap(command, args); }
     catch (error) {
       process.stderr.write(`${error instanceof StateError ? error.message : 'MCP Shield could not safely process the connection.'}\n`);
       process.exitCode = 1;

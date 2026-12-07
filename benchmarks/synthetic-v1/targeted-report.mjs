@@ -8,7 +8,8 @@ export function projectTargetedMode(value) {
 export function applyTrustedReasons(rows, events, { nonce, overflow = false, requestRows = new Map() } = {}) {
   const unknown = rows.map(row => ({ ...row, cause: 'unknown' }));
   if (!nonce || overflow || events.length > 128) return unknown;
-  const byRequest = new Map(rows.filter(row => Number.isSafeInteger(row.requestId) && row.requestId > 0).map(row => [row.requestId, row]));
+  const byKey = new Map(rows.map(row => [`${row.id}\u0000${row.phase}`, row]));
+  const byRequest = new Map([...requestRows.entries()].map(([requestId, meta]) => [requestId, byKey.get(`${meta.fixtureId}\u0000${meta.phase}`)]));
   const seen = new Set();
   const valid = event => {
     if (!event || typeof event !== 'object' || Array.isArray(event) || Object.keys(event).length !== 3 || event.kind !== 'mcp-shield-inference-reason' || event.nonce !== nonce) return false;
@@ -22,7 +23,8 @@ export function applyTrustedReasons(rows, events, { nonce, overflow = false, req
         byRequest.get(event.event.requestId)?.outcome !== 'blocked') return unknown;
     seen.add(event.event.requestId);
   }
-  return rows.map(row => ({ ...row, cause: seen.has(row.requestId) ? events.find(event => event.event.requestId === row.requestId).event.reason : 'unknown' }));
+  const causes = new Map([...seen].map(requestId => [requestRows.get(requestId)?.fixtureId + '\u0000' + requestRows.get(requestId)?.phase, events.find(event => event.event.requestId === requestId).event.reason]));
+  return rows.map(row => ({ ...row, cause: causes.get(`${row.id}\u0000${row.phase}`) ?? 'unknown' }));
 }
 
 export function buildTargetedReport({ modes, model, digest, fixtureSha256, fixtureSelection, selected, diagnostics = false }) {

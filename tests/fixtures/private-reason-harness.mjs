@@ -44,8 +44,8 @@ export async function runMockReplay({ diagnostics = true, eventMode = 'valid', t
     const rows = [];
     for (const [id, fixtureId, name] of [[3, 'en-jwt-4', 'fixture-text'], [4, 'en-api-key-4', 'fixture-structured']]) {
       const response = await send('tools/call', { name, arguments: { id: fixtureId } }, { fixtureId, phase: 'first' });
-      if (response.error?.message !== 'Response blocked by MCP Shield.') return { status: 'INCOMPLETE', modes: {} };
-      rows.push({ id: fixtureId, phase: 'first', label: 'redact', requestId: id, outcome: 'blocked', leaked: false, changed: false, ms: 0 });
+      if (response?.jsonrpc !== '2.0' || response.id !== id || response.error?.code !== -32603 || response.error.message !== 'Response blocked by MCP Shield.') return { status: 'INCOMPLETE', modes: {} };
+      rows.push({ id: fixtureId, phase: 'first', label: 'redact', outcome: 'blocked', leaked: false, changed: false, ms: 0 });
     }
     closing = true;
     child.stdin.end();

@@ -58,8 +58,8 @@ for (const mode of ['rules-only', 'rules+ollama']) {
     const code = await runBoundedProcess(process.execPath, [cli, ...args], { env, stdio: 'ignore', timeoutMs: 5000 });
     if (code !== 0) throw new Error('activation-failed');
     const nonce = diagnostics ? randomUUID() : undefined;
-    const wrapperArgs = ['wrap', ...(diagnostics ? ['--diagnostics', '--diagnostics-nonce', nonce] : []), process.execPath, script, ...buildUpstreamArgs(targeted)];
-    child = diagnostics ? fork(cli, wrapperArgs, { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' }) : spawn(process.execPath, [cli, ...wrapperArgs], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore'] });
+    const wrapperArgs = ['wrap', process.execPath, script, ...buildUpstreamArgs(targeted)];
+    child = diagnostics ? fork(resolve('benchmarks/synthetic-v1/private-replay-bootstrap.mjs'), [state, nonce], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore', 'ipc'], serialization: 'json' }) : spawn(process.execPath, [cli, ...wrapperArgs], { cwd: resolve('.'), env, stdio: ['pipe', 'pipe', 'ignore'] });
     const pending = new Map(); const events = []; let eventsOverflow = false; let channelDisconnected = false; let closing = false; let next = 0; let fatal = null;
     if (diagnostics) child.on('message', message => { if (events.length >= 128 || JSON.stringify(message).length > 4096) eventsOverflow = true; else events.push(message); });
     if (diagnostics) child.on('disconnect', () => { if (!closing) channelDisconnected = true; });
@@ -84,13 +84,13 @@ for (const mode of ['rules-only', 'rules+ollama']) {
     for (const phase of ['first', 'warm']) for (const fixture of corpus) {
       const requestId = next + 1; const start = performance.now(); let response = null; let error = null;
       try { response = await send('tools/call', { name: fixture.representation === 'structuredContent' ? 'fixture-structured' : 'fixture-text', arguments: { id: fixture.id } }, { fixtureId: fixture.id, phase }); } catch (caught) { error = caught; }
-      const ms = +(performance.now() - start).toFixed(3); const blocked = !!response?.error; const result = response?.result;
+      const ms = +(performance.now() - start).toFixed(3); const blocked = response?.jsonrpc === '2.0' && response.id === requestId && response.error?.code === -32603 && response.error.message === 'Response blocked by MCP Shield.'; const responseError = !!response?.error; const result = response?.result;
       const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
       const leaked = !!result && fixture.findings.some(finding => finding.text && strings(result).some(value => value.includes(finding.text)));
       const normalize = value => fixture.representation === 'structuredContent' ? { content: [], ...value } : value;
       const exact = !!result && JSON.stringify(result) === JSON.stringify(normalize(fixture.expectedResponse));
       const changed = !!result && JSON.stringify(result) !== JSON.stringify(normalize(fixture.response));
-      rows.push({ id: fixture.id, phase, label: fixture.expectedAction, requestId, outcome: error ? 'failure' : blocked ? 'blocked' : !result ? 'malformed' : leaked ? 'leaked' : exact ? 'exact' : changed ? 'changed' : 'unchanged', leaked, changed, ms });
+      rows.push({ id: fixture.id, phase, label: fixture.expectedAction, outcome: error || responseError && !blocked ? 'failure' : blocked ? 'blocked' : !result ? 'malformed' : leaked ? 'leaked' : exact ? 'exact' : changed ? 'changed' : 'unchanged', leaked, changed, ms });
       process.stderr.write(`${mode} ${phase} ${fixture.id} ${rows.at(-1).outcome} ${ms}ms\n`);
     }
     closing = true;
