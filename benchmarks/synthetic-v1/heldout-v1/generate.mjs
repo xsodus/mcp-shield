@@ -8,22 +8,16 @@ export const languages = ['en', 'th', 'mixed'];
 const contexts = {
   en: [
     'The release note mentions', 'A local config review records', 'The test summary contains',
-    'A support handoff quotes', 'The migration checklist includes', 'A build note preserves',
-    'The operator example shows', 'A typed settings sample has', 'The review comment says',
-    'A deployment note includes',
+    'A support handoff quotes', 'The migration checklist includes',
   ],
   th: [
     'บันทึกการทดสอบระบุ', 'สรุปการตรวจสอบมี', 'ตัวอย่างการตั้งค่าระบุ',
-    'บันทึกการส่งมอบอ้างถึง', 'รายการย้ายระบบมี', 'โน้ตการสร้างระบุ',
-    'ตัวอย่างสำหรับผู้ปฏิบัติงานมี', 'ข้อมูลการตั้งค่าที่ตรวจสอบแล้วมี', 'ความคิดเห็นในการทบทวนระบุ',
-    'บันทึกการปรับใช้มี',
+    'บันทึกการส่งมอบอ้างถึง', 'รายการย้ายระบบมี',
   ],
   mixed: [
     'The release note / บันทึกระบุ', 'A local config review / การตรวจสอบมี',
     'The test summary / สรุปการทดสอบมี', 'A support handoff / การส่งมอบอ้างถึง',
-    'The migration checklist / รายการย้ายระบบมี', 'A build note / โน้ตการสร้างระบุ',
-    'The operator example / ตัวอย่างมี', 'A typed settings sample / ตัวอย่างการตั้งค่ามี',
-    'The review comment / ความคิดเห็นระบุ', 'A deployment note / บันทึกการปรับใช้มี',
+    'The migration checklist / รายการย้ายระบบมี',
   ],
 };
 
@@ -43,9 +37,9 @@ const blockFamilies = [
 const preserveFamilies = [
   ['aws-access-key-id', 'AKIA_SYNTHETIC_IDENTIFIER_'],
   ['lookalike-hash', '0123456789abcdef0123456789abcdef'],
-  ['placeholder', '<REDACTED_SYNTHETIC_PLACEHOLDER>'],
-  ['clean-text', 'no credential here; synthetic clean control'],
-  ['near-miss', 'token-like prose without an assignment'],
+  ['placeholder', '<REDACTED>'],
+  ['clean-text', 'nothing sensitive here'],
+  ['api-key-lookalike', 'not-a-secret-example'],
 ];
 
 function finding(text, token, type = 'credential') {
@@ -54,13 +48,13 @@ function finding(text, token, type = 'credential') {
   return [{ start, end: start + token.length, text: token, type }];
 }
 
-function makeCase(language, action, family, ordinal, value, type = 'credential') {
+function makeCase(language, action, family, ordinal, value, contextSlot, type = 'credential') {
   const id = `${language}-${action}-${family}-${String(ordinal).padStart(2, '0')}`;
-  const context = contexts[language][(ordinal - 1) % contexts[language].length];
+  const context = contexts[language][contextSlot];
   const assignment = action === 'preserve' && family === 'aws-access-key-id' ? 'access_key_id' :
     family === 'npm-token' ? 'token' : family === 'aws-secret' ? 'secret_value' :
       family === 'azure-secret' ? 'client_secret' : family === 'anthropic-key' ? 'api_key' :
-        family === 'openai-key' ? 'api_key' : family === 'credential-password' ? 'password' : '';
+        family === 'openai-key' || family === 'api-key-lookalike' ? 'api_key' : family === 'credential-password' ? 'password' : '';
   const text = `${context}${assignment ? ` ${assignment}=` : ' '}${value}${language === 'mixed' ? ' — données de contrôle' : ''}`;
   const span = action === 'preserve' ? [] : finding(text, value, type);
   return {
@@ -68,6 +62,7 @@ function makeCase(language, action, family, ordinal, value, type = 'credential')
     language,
     family,
     expectedAction: action,
+    contextSlot,
     text,
     findings: span,
   };
@@ -76,22 +71,25 @@ function makeCase(language, action, family, ordinal, value, type = 'credential')
 export function buildCorpus() {
   const cases = [];
   for (const language of languages) {
-    for (const [family, prefix] of redactFamilies) {
+    for (const [familyIndex, [family, prefix]] of redactFamilies.entries()) {
       for (let ordinal = 1; ordinal <= 3; ordinal += 1) {
-        const value = `${prefix}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
-        cases.push(makeCase(language, 'redact', family, ordinal, value));
+        const sequence = familyIndex * 3 + ordinal - 1;
+        const value = `${prefix}${variants[sequence % variants.length]}_${language.toUpperCase()}`;
+        cases.push(makeCase(language, 'redact', family, ordinal, value, sequence % contexts[language].length));
       }
     }
-    for (const [family, prefix] of blockFamilies) {
+    for (const [familyIndex, [family, prefix]] of blockFamilies.entries()) {
       for (let ordinal = 1; ordinal <= 5; ordinal += 1) {
-        const value = `${prefix}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
-        cases.push(makeCase(language, 'block', family, ordinal, value, family === 'private-key-material' ? 'private-key' : 'password'));
+        const sequence = familyIndex * 5 + ordinal - 1;
+        const value = `${prefix}${variants[sequence % variants.length]}_${language.toUpperCase()}`;
+        cases.push(makeCase(language, 'block', family, ordinal, value, sequence % contexts[language].length, family === 'private-key-material' ? 'private-key' : 'password'));
       }
     }
-    for (const [family, token] of preserveFamilies) {
+    for (const [familyIndex, [family, token]] of preserveFamilies.entries()) {
       for (let ordinal = 1; ordinal <= 3; ordinal += 1) {
-        const value = `${token}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
-        cases.push(makeCase(language, 'preserve', family, ordinal, value, 'near-miss'));
+        const sequence = familyIndex * 3 + ordinal - 1;
+        const value = family === 'aws-access-key-id' ? 'AKIASYNTHETIC0000000' : token;
+        cases.push(makeCase(language, 'preserve', family, ordinal, value, sequence % contexts[language].length, 'near-miss'));
       }
     }
   }
