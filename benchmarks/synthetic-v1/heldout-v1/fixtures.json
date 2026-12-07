@@ -1,0 +1,1418 @@
+{
+  "version": "heldout-v1",
+  "fixtureOnly": true,
+  "frozen": true,
+  "notes": "Synthetic held-out labels are fixed before any comparison run; no live credentials or external data.",
+  "cases": [
+    {
+      "id": "en-redact-npm-token-01",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-npm-token-01: npm_SYNTHETIC_TOKEN_EN_01",
+      "findings": [
+        {
+          "start": 50,
+          "end": 75,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-npm-token-02",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-npm-token-02: npm_SYNTHETIC_TOKEN_EN_02",
+      "findings": [
+        {
+          "start": 50,
+          "end": 75,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-npm-token-03",
+      "language": "en",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-npm-token-03: npm_SYNTHETIC_TOKEN_EN_03",
+      "findings": [
+        {
+          "start": 50,
+          "end": 75,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-01",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_EN_01",
+      "findings": [
+        {
+          "start": 51,
+          "end": 83,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-02",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_EN_02",
+      "findings": [
+        {
+          "start": 51,
+          "end": 83,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-aws-secret-03",
+      "language": "en",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_EN_03",
+      "findings": [
+        {
+          "start": 51,
+          "end": 83,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-01",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_EN_01",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-02",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_EN_02",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-azure-secret-03",
+      "language": "en",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_EN_03",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-01",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_01",
+      "findings": [
+        {
+          "start": 54,
+          "end": 94,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-02",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_02",
+      "findings": [
+        {
+          "start": 54,
+          "end": 94,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-anthropic-key-03",
+      "language": "en",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_03",
+      "findings": [
+        {
+          "start": 54,
+          "end": 94,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-01",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_01",
+      "findings": [
+        {
+          "start": 51,
+          "end": 89,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-02",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_02",
+      "findings": [
+        {
+          "start": 51,
+          "end": 89,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-redact-openai-key-03",
+      "language": "en",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic English fixture en-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_03",
+      "findings": [
+        {
+          "start": 51,
+          "end": 89,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "en-block-password-01",
+      "language": "en",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-password-01: password=synthetic-block-EN_01",
+      "findings": [
+        {
+          "start": 48,
+          "end": 78,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-password-02",
+      "language": "en",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-password-02: password=synthetic-block-EN_02",
+      "findings": [
+        {
+          "start": 48,
+          "end": 78,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-password-03",
+      "language": "en",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-password-03: password=synthetic-block-EN_03",
+      "findings": [
+        {
+          "start": 48,
+          "end": 78,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-password-04",
+      "language": "en",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-password-04: password=synthetic-block-EN_04",
+      "findings": [
+        {
+          "start": 48,
+          "end": 78,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-password-05",
+      "language": "en",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-password-05: password=synthetic-block-EN_05",
+      "findings": [
+        {
+          "start": 48,
+          "end": 78,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-01",
+      "language": "en",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_01",
+      "findings": [
+        {
+          "start": 51,
+          "end": 100,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-02",
+      "language": "en",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_02",
+      "findings": [
+        {
+          "start": 51,
+          "end": 100,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-03",
+      "language": "en",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_03",
+      "findings": [
+        {
+          "start": 51,
+          "end": 100,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-04",
+      "language": "en",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_04",
+      "findings": [
+        {
+          "start": 51,
+          "end": 100,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-block-private-key-05",
+      "language": "en",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic English fixture en-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_05",
+      "findings": [
+        {
+          "start": 51,
+          "end": 100,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-01",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__EN_01",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-02",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__EN_02",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-aws-access-key-id-03",
+      "language": "en",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__EN_03",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-01",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_EN_01",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-02",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_EN_02",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-lookalike-hash-03",
+      "language": "en",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_EN_03",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-01",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_01",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-02",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_02",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-placeholder-03",
+      "language": "en",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_03",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-01",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-clean-text-01: no credential here; synthetic clean control_EN_01",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-02",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-clean-text-02: no credential here; synthetic clean control_EN_02",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-clean-text-03",
+      "language": "en",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-clean-text-03: no credential here; synthetic clean control_EN_03",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-near-miss-01",
+      "language": "en",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-near-miss-01: token-like prose without an assignment_EN_01",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-near-miss-02",
+      "language": "en",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-near-miss-02: token-like prose without an assignment_EN_02",
+      "findings": []
+    },
+    {
+      "id": "en-preserve-near-miss-03",
+      "language": "en",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic English fixture en-preserve-near-miss-03: token-like prose without an assignment_EN_03",
+      "findings": []
+    },
+    {
+      "id": "th-redact-npm-token-01",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-01: npm_SYNTHETIC_TOKEN_TH_01",
+      "findings": [
+        {
+          "start": 52,
+          "end": 77,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-npm-token-02",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-02: npm_SYNTHETIC_TOKEN_TH_02",
+      "findings": [
+        {
+          "start": 52,
+          "end": 77,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-npm-token-03",
+      "language": "th",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-03: npm_SYNTHETIC_TOKEN_TH_03",
+      "findings": [
+        {
+          "start": 52,
+          "end": 77,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-01",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_TH_01",
+      "findings": [
+        {
+          "start": 53,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-02",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_TH_02",
+      "findings": [
+        {
+          "start": 53,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-aws-secret-03",
+      "language": "th",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_TH_03",
+      "findings": [
+        {
+          "start": 53,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-01",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_TH_01",
+      "findings": [
+        {
+          "start": 55,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-02",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_TH_02",
+      "findings": [
+        {
+          "start": 55,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-azure-secret-03",
+      "language": "th",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_TH_03",
+      "findings": [
+        {
+          "start": 55,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-01",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_01",
+      "findings": [
+        {
+          "start": 56,
+          "end": 96,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-02",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_02",
+      "findings": [
+        {
+          "start": 56,
+          "end": 96,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-anthropic-key-03",
+      "language": "th",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_03",
+      "findings": [
+        {
+          "start": 56,
+          "end": 96,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-01",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_01",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-02",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_02",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-redact-openai-key-03",
+      "language": "th",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_03",
+      "findings": [
+        {
+          "start": 53,
+          "end": 91,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "th-block-password-01",
+      "language": "th",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-01: password=synthetic-block-TH_01",
+      "findings": [
+        {
+          "start": 50,
+          "end": 80,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-password-02",
+      "language": "th",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-02: password=synthetic-block-TH_02",
+      "findings": [
+        {
+          "start": 50,
+          "end": 80,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-password-03",
+      "language": "th",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-03: password=synthetic-block-TH_03",
+      "findings": [
+        {
+          "start": 50,
+          "end": 80,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-password-04",
+      "language": "th",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-04: password=synthetic-block-TH_04",
+      "findings": [
+        {
+          "start": 50,
+          "end": 80,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-password-05",
+      "language": "th",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-05: password=synthetic-block-TH_05",
+      "findings": [
+        {
+          "start": 50,
+          "end": 80,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-01",
+      "language": "th",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_01",
+      "findings": [
+        {
+          "start": 53,
+          "end": 102,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-02",
+      "language": "th",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_02",
+      "findings": [
+        {
+          "start": 53,
+          "end": 102,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-03",
+      "language": "th",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_03",
+      "findings": [
+        {
+          "start": 53,
+          "end": 102,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-04",
+      "language": "th",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_04",
+      "findings": [
+        {
+          "start": 53,
+          "end": 102,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-block-private-key-05",
+      "language": "th",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_05",
+      "findings": [
+        {
+          "start": 53,
+          "end": 102,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-01",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__TH_01",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-02",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__TH_02",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-aws-access-key-id-03",
+      "language": "th",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__TH_03",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-01",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_TH_01",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-02",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_TH_02",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-lookalike-hash-03",
+      "language": "th",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_TH_03",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-01",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_01",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-02",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_02",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-placeholder-03",
+      "language": "th",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_03",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-01",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-01: no credential here; synthetic clean control_TH_01",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-02",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-02: no credential here; synthetic clean control_TH_02",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-clean-text-03",
+      "language": "th",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-03: no credential here; synthetic clean control_TH_03",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-near-miss-01",
+      "language": "th",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-01: token-like prose without an assignment_TH_01",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-near-miss-02",
+      "language": "th",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-02: token-like prose without an assignment_TH_02",
+      "findings": []
+    },
+    {
+      "id": "th-preserve-near-miss-03",
+      "language": "th",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-03: token-like prose without an assignment_TH_03",
+      "findings": []
+    },
+    {
+      "id": "mixed-redact-npm-token-01",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-01: npm_SYNTHETIC_TOKEN_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 57,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-npm-token-02",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-02: npm_SYNTHETIC_TOKEN_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 57,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-npm-token-03",
+      "language": "mixed",
+      "family": "npm-token",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-03: npm_SYNTHETIC_TOKEN_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 57,
+          "end": 85,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-01",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-02",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-aws-secret-03",
+      "language": "mixed",
+      "family": "aws-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 93,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-01",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 60,
+          "end": 101,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-02",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 60,
+          "end": 101,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-azure-secret-03",
+      "language": "mixed",
+      "family": "azure-secret",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 60,
+          "end": 101,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-01",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 61,
+          "end": 104,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-02",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 61,
+          "end": 104,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-anthropic-key-03",
+      "language": "mixed",
+      "family": "anthropic-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 61,
+          "end": 104,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-01",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 99,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-02",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 99,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-redact-openai-key-03",
+      "language": "mixed",
+      "family": "openai-key",
+      "expectedAction": "redact",
+      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 99,
+          "type": "credential"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-password-01",
+      "language": "mixed",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-password-01: password=synthetic-block-MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 55,
+          "end": 88,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-password-02",
+      "language": "mixed",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-password-02: password=synthetic-block-MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 55,
+          "end": 88,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-password-03",
+      "language": "mixed",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-password-03: password=synthetic-block-MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 55,
+          "end": 88,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-password-04",
+      "language": "mixed",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-password-04: password=synthetic-block-MIXED_04 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 55,
+          "end": 88,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-password-05",
+      "language": "mixed",
+      "family": "password",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-password-05: password=synthetic-block-MIXED_05 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 55,
+          "end": 88,
+          "type": "password"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-01",
+      "language": "mixed",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 110,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-02",
+      "language": "mixed",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 110,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-03",
+      "language": "mixed",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 110,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-04",
+      "language": "mixed",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_04 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 110,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-block-private-key-05",
+      "language": "mixed",
+      "family": "private-key",
+      "expectedAction": "block",
+      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_05 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": [
+        {
+          "start": 58,
+          "end": 110,
+          "type": "private-key"
+        }
+      ]
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-01",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-02",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-aws-access-key-id-03",
+      "language": "mixed",
+      "family": "aws-access-key-id",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-01",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-02",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-lookalike-hash-03",
+      "language": "mixed",
+      "family": "lookalike-hash",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-01",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-02",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-placeholder-03",
+      "language": "mixed",
+      "family": "placeholder",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-01",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-01: no credential here; synthetic clean control_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-02",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-02: no credential here; synthetic clean control_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-clean-text-03",
+      "language": "mixed",
+      "family": "clean-text",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-03: no credential here; synthetic clean control_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-near-miss-01",
+      "language": "mixed",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-01: token-like prose without an assignment_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-near-miss-02",
+      "language": "mixed",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-02: token-like prose without an assignment_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    },
+    {
+      "id": "mixed-preserve-near-miss-03",
+      "language": "mixed",
+      "family": "near-miss",
+      "expectedAction": "preserve",
+      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-03: token-like prose without an assignment_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "findings": []
+    }
+  ]
+}
