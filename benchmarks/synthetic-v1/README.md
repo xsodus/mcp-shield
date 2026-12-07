@@ -56,6 +56,11 @@ fixture-only: it includes candidate-recall ceiling, exact actions,
 false-negative/false-positive case outcomes, operational/no-result blocks, and
 harness timing, but no source text or model-quality claim.
 
+The frozen trial includes the existing `en-custom-credential-2` coverage-only
+case, where Rules-only releases the annotated custom credential. It separately
+reports raw-all reachability and reachability for spans unresolved after
+Rules-only; it does not tune enumeration on that case.
+
 Run it only after building, writing a new output path when saving evidence:
 
 ```sh

@@ -8,7 +8,7 @@ node benchmarks/synthetic-v1/candidate-id-experiment.mjs
 node benchmarks/synthetic-v1/candidate-id-experiment.mjs /tmp/candidate-id-report.json
 ```
 
-The trial is frozen to nine checked-in synthetic cases spanning English, Thai,
+The trial is frozen to ten checked-in synthetic cases spanning English, Thai,
 mixed text, clean forms, redaction, and deterministic blocking. It compares:
 
 - the existing built Rules-only policy;
@@ -30,8 +30,11 @@ ceiling, and harness-process timing only. It contains no fixture text, source
 values, prompts, or model claims. Candidate recall ceiling is the reachable
 annotated gold span count divided by all annotated gold spans under exact
 UTF-16 start/end equality; the report breaks this down by language and
-expected-action stratum. A candidate-free secret cannot be recovered by the
-classifier.
+expected-action stratum, and separately reports spans still unresolved after
+Rules-only preflight. The pinned `en-custom-credential-2` case is an existing
+checked-in coverage-only case where Rules-only releases the annotated custom
+credential; it is not a newly invented payload. A candidate-free secret cannot
+be recovered by the classifier.
 
 The canned paths are not model accuracy, Ollama latency, production isolation,
 or a qualification result. A later real-model follow-up must use an approved
