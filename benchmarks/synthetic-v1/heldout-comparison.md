@@ -11,15 +11,18 @@ npm run build
 node benchmarks/synthetic-v1/heldout-comparison.mjs --mock /tmp/heldout-comparison.json
 ```
 
-The mock report uses a canned in-process oracle and is explicitly
-`fixtureOnly`; it is not model accuracy. Each arm receives the same two seeded
-shuffled phases and each case runs independently. The Ollama boundary receives
-only the bounded supported field and generated source ID. The Candidate-ID
-boundary receives only an opaque field ID, masked text, and opaque candidate
-IDs. No labels, gold spans, fixture IDs, prompts, or source values cross either
-boundary. Reports contain aggregate fixed outcomes only: exact action,
-synthetic exposure, false blocks, operational blocks, harness failures, and
-wrapper/harness wall-time percentiles. Daemon CPU and peak RAM are not measured.
+The mock report uses a label-independent canned in-process oracle that returns
+preserve/no-findings verdicts (including the valid no-candidate case) and is
+explicitly `fixtureOnly`; it is not model accuracy. Each arm receives the same
+two seeded shuffled phases and each case runs independently. The Ollama
+boundary receives bounded preprocessed field data and a generated source ID;
+it is not a claim that raw source values never reach the trusted local model.
+The Candidate-ID boundary receives only an opaque field ID, masked text, and
+opaque candidate IDs. No labels, gold spans, fixture IDs, prompts, or source
+values cross the Candidate-ID classifier boundary. Reports contain aggregate
+fixed outcomes only: exact action, synthetic exposure, policy blocks,
+false-policy blocks, operational blocks, harness failures, and wrapper/harness
+wall-time percentiles. Daemon CPU and peak RAM are not measured.
 
 An optional real-daemon follow-up must use the preconfigured local
 `qwen2.5:1.5b` and pinned digest already documented by the guarded targeted

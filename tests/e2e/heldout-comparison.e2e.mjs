@@ -1,9 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runCandidateArm } from '../../benchmarks/synthetic-v1/heldout-comparison.mjs';
+
+test('candidate seam masks values and accepts a valid no-candidate request', async () => {
+  const seen = [];
+  const classifier = request => { seen.push(request); return { fieldId: request.fieldId, verdicts: request.candidateIds.map(candidateId => ({ candidateId, action: 'preserve' })) }; };
+  await runCandidateArm('plain clean text', classifier, 'field-clean');
+  await runCandidateArm('api_key=SYNTHETIC_VALUE_ALPHA_EN', classifier, 'field-secret');
+  assert.equal(seen[0].candidateIds.length, 0);
+  assert.equal(seen[1].context.includes('SYNTHETIC_VALUE_ALPHA_EN'), false);
+  assert.equal(seen[1].context.includes('SYNTHETIC_VALUE_ALPHA_EN'), false);
+});
 
 test('held-out comparison emits bounded hermetic aggregate report', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'heldout-comparison-')); const output = join(directory, 'report.json');
@@ -16,5 +27,15 @@ test('held-out comparison emits bounded hermetic aggregate report', async () => 
     assert.deepEqual(Object.keys(report.modes), ['rules-only', 'rules+ollama-fixture', 'candidate-id+ollama-fixture']);
     for (const mode of Object.values(report.modes)) { assert.equal(mode.samples, 240); assert.equal(mode.resources.daemonCpu, 'not measured'); assert.ok(!('rows' in mode)); }
     assert.equal(JSON.stringify(report).includes('SYNTH'), false);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('comparison refuses to overwrite an existing report', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'heldout-comparison-overwrite-')); const output = join(directory, 'report.json');
+  try {
+    await writeFile(output, 'sentinel\n', { flag: 'wx' });
+    const child = spawn(process.execPath, ['benchmarks/synthetic-v1/heldout-comparison.mjs', '--mock', output], { cwd: process.cwd(), stdio: ['ignore', 'ignore', 'pipe'] });
+    const code = await new Promise(resolve => child.once('close', resolve));
+    assert.notEqual(code, 0); assert.equal(await readFile(output, 'utf8'), 'sentinel\n');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

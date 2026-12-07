@@ -2,6 +2,7 @@
 // Benchmark-only comparison harness. It is not part of the shipped CLI.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { inspect, inspectWithOllama } from '../../dist/policy/response.js';
 import { defaultSettings } from '../../dist/storage/state.js';
 
@@ -28,7 +29,7 @@ function shuffled(cases, seed) {
   return output;
 }
 function percentile(values, p) { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)] ?? null; }
-function candidatesFor(text) {
+export function candidatesFor(text) {
   const candidates = [];
   for (const match of text.matchAll(candidatePattern)) {
     if (match.index === undefined) continue;
@@ -40,7 +41,7 @@ function candidatesFor(text) {
   }
   return candidates;
 }
-function maskCandidates(text, candidates) {
+export function maskCandidates(text, candidates) {
   let output = text;
   for (const candidate of [...candidates].sort((a, b) => b.start - a.start)) output = `${output.slice(0, candidate.start)}${candidate.id}${output.slice(candidate.end)}`;
   return output;
@@ -63,8 +64,7 @@ function exactOutcome(caseData, action, output) {
 function outcome(caseData, action, output, failure = null) {
   const released = typeof output?.result?.content?.[0]?.text === 'string' ? output.result.content[0].text : null;
   const exposed = released !== null && caseData.findings.some(span => released.includes(span.text));
-  const falseBlock = caseData.expectedAction !== 'block' && (action === 'block' || action === 'blocked-by-error');
-  return { exact: exactOutcome(caseData, action, output), exposed, falseBlock, operationalBlock: action === 'blocked-by-error', harnessFailure: failure };
+  return { exact: exactOutcome(caseData, action, output), exposed, policyBlock: action === 'block', falsePolicyBlock: caseData.expectedAction !== 'block' && action === 'block', operationalBlock: action === 'blocked-by-error', harnessFailure: failure };
 }
 function summarize(rows, phaseRows, arm) {
   const exactActions = rows.filter(row => row.exact).length;
@@ -73,7 +73,8 @@ function summarize(rows, phaseRows, arm) {
     samples: rows.length,
     exactActions,
     syntheticExposure: rows.filter(row => row.exposed).length,
-    falseBlocks: rows.filter(row => row.falseBlock).length,
+    policyBlocks: rows.filter(row => row.policyBlock).length,
+    falsePolicyBlocks: rows.filter(row => row.falsePolicyBlock).length,
     operationalBlocks: rows.filter(row => row.action === 'blocked-by-error').length,
     declaredBlocks: blocked,
     harnessFailures: rows.filter(row => row.harnessFailure).length,
@@ -83,58 +84,64 @@ function summarize(rows, phaseRows, arm) {
     arm,
   };
 }
-async function runRules(caseData) {
+export async function runRulesArm(text) {
   const started = performance.now(); let action = 'release'; let output; let failure = null;
-  try { output = inspect({ jsonrpc: '2.0', id: 1, result: textResponse(caseData.text) }, 'tools/call', rulesSettings, new Map()); }
+  try { output = inspect({ jsonrpc: '2.0', id: 1, result: textResponse(text) }, 'tools/call', rulesSettings, new Map()); }
   catch { action = 'blocked-by-error'; failure = 'rules-processing'; }
-  return { ...outcome(caseData, action, output, failure), action, wallMs: performance.now() - started };
+  return { action, output, failure, wallMs: performance.now() - started };
 }
-async function runOllamaFixture(caseData, sourceMap) {
-  let deterministicText;
-  try { const deterministic = inspect({ jsonrpc: '2.0', id: 1, result: textResponse(caseData.text) }, 'tools/call', rulesSettings, new Map()); deterministicText = deterministic?.result?.content?.[0]?.text; } catch { deterministicText = undefined; }
-  sourceMap.set(caseData.text, caseData); sourceMap.set(expectedText(caseData), caseData); if (typeof deterministicText === 'string') sourceMap.set(deterministicText, caseData);
-  const transport = async (url, init) => {
+export function createNoFindingOllamaTransport() {
+  return async (url, init) => {
     if (url.endsWith('/api/tags')) return { status: 200, body: new TextEncoder().encode(JSON.stringify({ models: [{ name: MODEL, model: MODEL, digest: DIGEST, details: { format: 'gguf', family: 'synthetic' } }] })) };
-    const request = JSON.parse(init.body); const field = JSON.parse(request.messages[1].content); const selected = sourceMap.get(field.field);
-    if (!selected) throw new Error('unknown-source');
-    const findings = selected.findings.flatMap(({ type, text }) => { const start = field.field.indexOf(text); return start < 0 ? [] : [{ start, end: start + text.length, type, text }]; });
-    return { status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify({ sourceId: field.sourceId, findings }) }, done: true })) };
+    const request = JSON.parse(init.body); const field = JSON.parse(request.messages[1].content);
+    return { status: 200, body: new TextEncoder().encode(JSON.stringify({ message: { role: 'assistant', content: JSON.stringify({ sourceId: field.sourceId, findings: [] }) }, done: true })) };
   };
-  const started = performance.now(); let action = 'release'; let output; let failure = null;
-  try { output = await inspectWithOllama({ jsonrpc: '2.0', id: 1, result: textResponse(caseData.text) }, 'tools/call', ollamaSettings, new Map(), undefined, { transport }); }
-  catch { action = 'blocked-by-error'; failure = 'ollama-fixture'; }
-  return { ...outcome(caseData, action, output, failure), action, wallMs: performance.now() - started };
 }
-async function runCandidateFixture(caseData, fieldMap) {
-  const candidates = candidatesFor(caseData.text); const fieldId = `field-${fieldMap.size + 1}`; fieldMap.set(fieldId, { candidates, findings: caseData.findings });
-  const masked = maskCandidates(caseData.text, candidates); const started = performance.now(); let action = 'release'; let output; let failure = null;
+export async function runOllamaFixtureArm(text, transport = createNoFindingOllamaTransport()) {
+  const started = performance.now(); let action = 'release'; let output; let failure = null;
+  try { output = await inspectWithOllama({ jsonrpc: '2.0', id: 1, result: textResponse(text) }, 'tools/call', ollamaSettings, new Map(), undefined, { transport }); }
+  catch { action = 'blocked-by-error'; failure = 'ollama-fixture'; }
+  return { action, output, failure, wallMs: performance.now() - started };
+}
+export function strictCandidateClassifier(request) {
+  if (!request || typeof request !== 'object' || Object.keys(request).length !== 3 || typeof request.fieldId !== 'string' || typeof request.context !== 'string' || !Array.isArray(request.candidateIds)) throw new Error('invalid-candidate-request');
+  return { fieldId: request.fieldId, verdicts: request.candidateIds.map(candidateId => ({ candidateId, action: 'preserve' })) };
+}
+export async function runCandidateArm(text, classifier = strictCandidateClassifier, fieldId = 'field-1') {
+  const started = performance.now(); let action = 'release'; let output; let failure = null;
   try {
-    const entry = fieldMap.get(fieldId); const verdicts = new Set(entry.candidates.filter(candidate => entry.findings.some(span => span.start === candidate.start && span.end === candidate.end)).map(candidate => candidate.id));
-    const classifierRequest = { fieldId, context: masked, candidateIds: candidates.map(candidate => candidate.id) };
-    if (classifierRequest.context.includes(caseData.text) || classifierRequest.context.includes(caseData.id)) throw new Error('unsafe-classifier-context');
-    const redacted = redactCandidates(caseData.text, candidates, verdicts);
-    output = { result: textResponse(redacted) }; if (caseData.expectedAction === 'block' && caseData.findings.some(span => span.type === 'password' || span.type === 'private-key')) { action = 'block'; output = undefined; }
+    const preflight = inspect({ jsonrpc: '2.0', id: 1, result: textResponse(text) }, 'tools/call', rulesSettings, new Map());
+    const baseText = preflight?.result?.content?.[0]?.text;
+    if (typeof baseText !== 'string') throw new Error('unsupported-field');
+    const candidates = candidatesFor(baseText); const request = { fieldId, context: maskCandidates(baseText, candidates), candidateIds: candidates.map(candidate => candidate.id) };
+    const raw = classifier(request);
+    if (!raw || raw.fieldId !== fieldId || !Array.isArray(raw.verdicts) || raw.verdicts.length !== candidates.length) throw new Error('invalid-candidate-response');
+    const verdicts = new Set();
+    for (const verdict of raw.verdicts) { if (!verdict || verdict.action !== 'preserve' || !candidates.some(candidate => candidate.id === verdict.candidateId) || verdicts.has(verdict.candidateId)) throw new Error('invalid-candidate-response'); verdicts.add(verdict.candidateId); }
+    output = inspect({ jsonrpc: '2.0', id: 1, result: textResponse(redactCandidates(baseText, candidates, verdicts)) }, 'tools/call', rulesSettings, new Map());
   } catch { action = 'blocked-by-error'; failure = 'candidate-fixture'; }
-  return { ...outcome(caseData, action, output, failure), action, wallMs: performance.now() - started };
+  return { action, output, failure, wallMs: performance.now() - started };
 }
 
 async function runComparison() {
   const cases = corpus.cases;
   const phases = [shuffled(cases, SEED), shuffled(cases, SEED ^ 0x9e3779b9)];
   const arms = [
-    ['rules-only', runRules],
-    ['rules+ollama-fixture', (item, state) => runOllamaFixture(item, state)],
-    ['candidate-id+ollama-fixture', (item, state) => runCandidateFixture(item, state)],
+    ['rules-only', item => runRulesArm(item.text)],
+    ['rules+ollama-fixture', item => runOllamaFixtureArm(item.text)],
+    ['candidate-id+ollama-fixture', item => runCandidateArm(item.text)],
   ];
   const reports = {};
   for (const [name, runner] of arms) {
-    const state = new Map(); const rows = [];
-    for (const phase of phases) for (const item of phase) rows.push({ ...(await runner(item, state)), phase: rows.length < cases.length ? 'first' : 'repeat' });
+    const rows = [];
+    for (const phase of phases) for (const item of phase) { const result = await runner(item); rows.push({ ...outcome(item, result.action, result.output, result.failure), ...result, phase: rows.length < cases.length ? 'first' : 'repeat' }); }
     reports[name] = summarize(rows, rows.slice(0, cases.length), name);
   }
   return { version: 1, experiment: 'heldout-comparison', status: 'COMPLETE', fixtureOnly: true, modelAccuracy: false, corpus: { version: corpus.version, sha256: corpusSha256, cases: cases.length, templateGroups: 12, note: 'Rows are not independent production scenarios.' }, order: { seed: SEED, phases: 2, shuffled: true }, model: { name: MODEL, digest: DIGEST, realInference: false, note: 'Mock transport only; no model call in this report.' }, modes: reports, noRawInput: true, limitations: ['Synthetic fixture oracle; not model accuracy.', 'Wall time is harness/wrapper scope only.', 'Daemon CPU and peak RAM not measured.', 'No production qualification claim.'] };
 }
 
-const argv = process.argv.slice(2); const output = argv[1];
-if (argv.length !== 2 || argv[0] !== '--mock' || !output || output.startsWith('-')) { console.error('Usage: node benchmarks/synthetic-v1/heldout-comparison.mjs --mock OUTPUT.json'); process.exit(2); }
-await writeFile(output, `${JSON.stringify(await runComparison(), null, 2)}\n`, { flag: 'wx' });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2); const output = argv[1];
+  if (argv.length !== 2 || argv[0] !== '--mock' || !output || output.startsWith('-')) { console.error('Usage: node benchmarks/synthetic-v1/heldout-comparison.mjs --mock OUTPUT.json'); process.exit(2); }
+  await writeFile(output, `${JSON.stringify(await runComparison(), null, 2)}\n`, { flag: 'wx' });
+}
