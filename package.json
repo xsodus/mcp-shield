@@ -19,6 +19,7 @@
     "lint": "eslint . --max-warnings=0",
     "test:e2e": "node --test tests/e2e/*.e2e.mjs",
     "test:pack-smoke": "node scripts/package-smoke.mjs",
+    "test:pack-smoke:windows": "node scripts/package-smoke-windows.mjs",
     "manual:p03": "node tests/manual/p03-policy-acceptance.mjs",
     "manual:status": "node tests/manual/status.mjs",
     "manual:ollama-adapter": "node tests/manual/ollama-adapter.mjs",
