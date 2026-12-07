@@ -38,11 +38,13 @@ be recovered by the classifier.
 
 The current frozen `fixtures.json` byte SHA-256 is
 `41bb28285e52e9986c184507cfca4ca155c3cb3ce3ddc4bf2ce506455b42c1e8`. On that
-set, Rules-only and the candidate-ID canned path each have 9/10 exact actions;
+set, Rules-only and the candidate-ID canned path each have 8/10 exact actions;
 Rules-only exposes the one coverage-only custom credential, while the
 candidate path prevents that synthetic exposure but still does not claim the
 expected block action. The gold-span comparator is an omniscient upper bound,
-not an existing model algorithm, and scores 10/10.
+not an existing model algorithm, and scores 10/10. The password fixture's
+scanner exception has no typed owned signal, so it is reported as an
+operational unknown rather than a confirmed policy block.
 
 The canned paths are not model accuracy, Ollama latency, production isolation,
 or a qualification result. A later real-model follow-up must use an approved

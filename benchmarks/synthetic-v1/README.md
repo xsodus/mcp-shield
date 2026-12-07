@@ -62,6 +62,8 @@ reports raw-all reachability and reachability for spans unresolved after
 Rules-only; it does not tune enumeration on that case.
 The current fixture-byte SHA-256 is
 `41bb28285e52e9986c184507cfca4ca155c3cb3ce3ddc4bf2ce506455b42c1e8`.
+The experiment does not infer a confirmed policy block from an untyped scanner
+exception; such a case is reported as operational unknown.
 
 Run it only after building, writing a new output path when saving evidence:
 

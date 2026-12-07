@@ -50,7 +50,12 @@ export function enumerateCandidates(text) {
 }
 
 function deterministicScan(text) {
-  try { return { findings: scanKnown(text), blocked: false }; } catch { return { findings: [], blocked: true }; }
+  try { return { findings: scanKnown(text), blocked: false, operationalError: false }; }
+  catch { return { findings: [], blocked: false, operationalError: true }; }
+}
+
+export function residualGoldSpans(gold, deterministic) {
+  return gold.filter(finding => !deterministic.some(known => known.start <= finding.start && known.end >= finding.end));
 }
 
 function replaceWithIds(text, candidates) {
@@ -120,7 +125,7 @@ function runRules(fixture) {
     const output = inspect(response, 'tools/call', rulesSettings, new Map());
     return { action: 'release', output, deterministic: scan.findings };
   } catch {
-    return { action: scan.blocked ? 'block' : 'blocked-by-error', output: null, deterministic: scan.findings };
+    return { action: scan.blocked ? 'block' : 'blocked-by-error', output: null, deterministic: scan.findings, operationalError: scan.operationalError };
   }
 }
 
@@ -157,7 +162,7 @@ function evaluateCase(fixture, fault = 'none', injectedClassifier) {
     candidateAction = 'blocked-by-error'; failure = 'invalid-or-unavailable-verdict';
   }
   const candidateMs = Number(process.hrtime.bigint() - candidateStart) / 1e6;
-  const unresolved = gold.filter(finding => !deterministic.some(known => finding.start < known.end && finding.end > known.start));
+  const unresolved = residualGoldSpans(gold, deterministic);
   const covered = countExactReachable(candidates, gold); const unresolvedCovered = countExactReachable(candidates, unresolved);
   const candidateMode = mode(candidateAction, candidateText, expected === 'block' ? candidateAction === 'block' : candidateAction === 'release' && equalJson(candidateText, fixture.expectedResponse?.content?.[0]?.text));
   return {
@@ -185,23 +190,26 @@ export async function runExperiment({ fault = 'none', classifier } = {}) {
   const cases = selectedCases();
   const rows = cases.map(fixture => evaluateCase(fixture, fault, classifier));
   const goldByStratum = new Map();
-  for (const fixture of cases) for (const finding of fixture.findings) {
-    const key = `${fixture.language}:${fixture.expectedAction}`; const entry = goldByStratum.get(key) ?? { reachable: 0, total: 0, unmeasured: 0 }; goldByStratum.set(key, entry);
-    try { if (countExactReachable(enumerateCandidates(fixture.text), [finding]) === 1) entry.reachable += 1; entry.total += 1; }
-    catch { entry.unmeasured += 1; }
+  for (const fixture of cases) {
+    const key = `${fixture.language}:${fixture.expectedAction}`; const entry = goldByStratum.get(key) ?? { reachable: 0, annotatedTotal: 0, measured: 0, unmeasured: 0 }; goldByStratum.set(key, entry);
+    entry.annotatedTotal += fixture.findings.length;
+    try { const candidates = enumerateCandidates(fixture.text); entry.measured += fixture.findings.length; entry.reachable += countExactReachable(candidates, fixture.findings); }
+    catch { entry.unmeasured += fixture.findings.length; }
   }
-  const allGold = [...goldByStratum.values()].reduce((sum, value) => sum + value.total, 0);
+  const allGold = [...goldByStratum.values()].reduce((sum, value) => sum + value.annotatedTotal, 0);
+  const measuredGold = [...goldByStratum.values()].reduce((sum, value) => sum + value.measured, 0);
+  const unmeasuredGold = [...goldByStratum.values()].reduce((sum, value) => sum + value.unmeasured, 0);
   const reachable = [...goldByStratum.values()].reduce((sum, value) => sum + value.reachable, 0);
   const wall = rows.map(row => row.wallMs).sort((a, b) => a - b);
   const percentile = p => wall[Math.min(wall.length - 1, Math.ceil(wall.length * p) - 1)] ?? null;
-  const rawCeiling = Object.fromEntries([...goldByStratum.entries()].map(([key, value]) => [key, { ...value, ratio: value.total ? value.reachable / value.total : null }]));
+  const rawCeiling = Object.fromEntries([...goldByStratum.entries()].map(([key, value]) => [key, { ...value, ratio: value.unmeasured ? null : value.annotatedTotal ? value.reachable / value.annotatedTotal : null, ratioMeasuredOnly: value.measured ? value.reachable / value.measured : null }]));
   const postRulesRows = rows.filter(row => row.rules.action === 'release');
   const postRulesGold = postRulesRows.reduce((sum, row) => sum + row.unresolvedGoldSpans, 0);
   const postRulesReachable = postRulesRows.filter(row => row.unresolvedGoldSpans > 0).reduce((sum, row) => sum + row.candidateId.unresolvedCandidateCoverage, 0);
   return { version: 1, experiment: 'candidate-id-hermetic', fixtureOnly: true, modelAccuracy: false,
     trial: { fixtureSet: source.version, fixtureSha256, frozen: true, caseIds: cases.map(fixture => fixture.id), languages: ['en', 'th', 'mixed'], eligibility: { rulesProtectedAllSelected: postRulesGold === 0, postRulesUnresolvedCases: postRulesRows.filter(row => row.unresolvedGoldSpans > 0).map(row => row.id), coverageOnlyCases: rows.filter(row => row.expected === 'block' && row.rules.action === 'release').map(row => row.id) }, heldOut: 'No tuning or discovery changes are made from this fixed evaluation subset.' },
     candidateEnumeration: { boundaryPolicy: 'bounded exact UTF-16 spans from deterministic token-shaped candidates; candidate IDs are per-field opaque IDs and never coordinates', maxCandidates, maxCandidateTextBytes, context: 'classifier receives only fieldId, bounded masked context, and opaque candidateIds; source values, coordinates, and gold structures never cross the seam' },
-    candidateRecallCeiling: { rawAll: { reachable, goldSpans: allGold, ratio: allGold ? reachable / allGold : null, byStratum: rawCeiling }, postRulesUnresolved: { reachable: postRulesReachable, goldSpans: postRulesGold, ratio: postRulesGold ? postRulesReachable / postRulesGold : null, note: 'Only annotated spans unresolved after deterministic Rules-only preflight are eligible for added-coverage measurement.' } },
+    candidateRecallCeiling: { rawAll: { reachable, annotatedTotal: allGold, measured: measuredGold, unmeasured: unmeasuredGold, ratio: unmeasuredGold ? null : allGold ? reachable / allGold : null, ratioMeasuredOnly: measuredGold ? reachable / measuredGold : null, byStratum: rawCeiling }, postRulesUnresolved: { reachable: postRulesReachable, annotatedTotal: postRulesGold, ratio: postRulesGold ? postRulesReachable / postRulesGold : null, note: 'Only annotated spans unresolved after deterministic Rules-only preflight are eligible for added-coverage measurement.' } },
     modes: { rulesOnly: summarize(rows, 'rules'), modelSpanGoldUpperBound: { ...summarize(rows, 'modelSpan'), note: 'Existing fixture gold spans applied after deterministic preflight; this is a gold-span upper-bound comparator, not a model run.' }, candidateIdCanned: summarize(rows, 'candidateId') },
     operational: { firstP50Ms: percentile(.5), firstP95Ms: percentile(.95), unit: 'milliseconds; harness process only', timeouts: 'not exercised', externalCalls: false }, rows };
 }
