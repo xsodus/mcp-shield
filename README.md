@@ -88,6 +88,8 @@ The readiness foundation performs a bounded fixed `GET /api/tags` probe with no 
 
 The bounded real-daemon pilot is a separate operator handoff, not a CI or qualification gate. After installing a local model yourself, run `npm run pilot:ollama -- <model> <full-digest> --local-only`; it uses a fixed synthetic English/Thai/mixed corpus through the built CLI and local STDIO wrapper, with fresh temporary state, fixed loopback endpoint, bounded runtime/output, and no model setup. Missing or refused readiness reports `UNAVAILABLE` with no metrics. See [the Ollama pilot handoff](docs/ollama-pilot.md) for limits, cleanup, and the distinction between wrapper timing and unmeasured daemon resources.
 
+For the App-machine handoff, see the [App-machine validation checklist](docs/app-machine-checklist.md). Hosted Windows package/STDIO smoke is already covered by CI; the remaining optional machine action is the pinned local-Ollama replay only if it has not already run on another compatible host. Slack acceptance and the future held-out benchmark are separate tracks.
+
 ## Use MCP Shield
 
 These instructions describe the planned v0.1.0 alpha. Run the commands after the project publishes that version to npm.
