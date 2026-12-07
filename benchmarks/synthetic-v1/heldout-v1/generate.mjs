@@ -1,25 +1,44 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const corpusVersion = 'heldout-v1';
 export const languages = ['en', 'th', 'mixed'];
 
-const prefixes = {
-  en: 'Synthetic English fixture',
-  th: 'ฟิกซ์เจอร์สังเคราะห์ภาษาไทย',
-  mixed: 'Synthetic mixed / ไทย fixture',
+const contexts = {
+  en: [
+    'The release note mentions', 'A local config review records', 'The test summary contains',
+    'A support handoff quotes', 'The migration checklist includes', 'A build note preserves',
+    'The operator example shows', 'A typed settings sample has', 'The review comment says',
+    'A deployment note includes',
+  ],
+  th: [
+    'บันทึกการทดสอบระบุ', 'สรุปการตรวจสอบมี', 'ตัวอย่างการตั้งค่าระบุ',
+    'บันทึกการส่งมอบอ้างถึง', 'รายการย้ายระบบมี', 'โน้ตการสร้างระบุ',
+    'ตัวอย่างสำหรับผู้ปฏิบัติงานมี', 'ข้อมูลการตั้งค่าที่ตรวจสอบแล้วมี', 'ความคิดเห็นในการทบทวนระบุ',
+    'บันทึกการปรับใช้มี',
+  ],
+  mixed: [
+    'The release note / บันทึกระบุ', 'A local config review / การตรวจสอบมี',
+    'The test summary / สรุปการทดสอบมี', 'A support handoff / การส่งมอบอ้างถึง',
+    'The migration checklist / รายการย้ายระบบมี', 'A build note / โน้ตการสร้างระบุ',
+    'The operator example / ตัวอย่างมี', 'A typed settings sample / ตัวอย่างการตั้งค่ามี',
+    'The review comment / ความคิดเห็นระบุ', 'A deployment note / บันทึกการปรับใช้มี',
+  ],
 };
+
+const variants = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO'];
 
 const redactFamilies = [
   ['npm-token', 'npm_SYNTHETIC_TOKEN_'],
-  ['aws-secret', 'awsSecret=SYNTH_AWS_SECRET_'],
-  ['azure-secret', 'client_secret=SYNTH_AZURE_SECRET_'],
-  ['anthropic-key', 'ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_'],
-  ['openai-key', 'OPENAI_API_KEY=sk-proj-SYNTHETIC_'],
+  ['aws-secret', 'SYNTH_AWS_SECRET_'],
+  ['azure-secret', 'SYNTH_AZURE_SECRET_'],
+  ['anthropic-key', 'sk-ant-SYNTHETIC_'],
+  ['openai-key', 'sk-proj-SYNTHETIC_'],
 ];
 const blockFamilies = [
-  ['password', 'password=synthetic-block-'],
-  ['private-key', '-----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_'],
+  ['credential-password', 'synthetic-value-'],
+  ['private-key-material', '-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_'],
 ];
 const preserveFamilies = [
   ['aws-access-key-id', 'AKIA_SYNTHETIC_IDENTIFIER_'],
@@ -32,19 +51,25 @@ const preserveFamilies = [
 function finding(text, token, type = 'credential') {
   const start = text.indexOf(token);
   if (start < 0) throw new Error(`token missing: ${token}`);
-  return [{ start, end: start + token.length, type }];
+  return [{ start, end: start + token.length, text: token, type }];
 }
 
-function makeCase(language, action, family, ordinal, token, type = 'credential') {
+function makeCase(language, action, family, ordinal, value, type = 'credential') {
   const id = `${language}-${action}-${family}-${String(ordinal).padStart(2, '0')}`;
-  const text = `${prefixes[language]} ${id}: ${token}${language === 'mixed' ? ' — ตรวจสอบด้วยข้อมูลสังเคราะห์' : ''}`;
+  const context = contexts[language][(ordinal - 1) % contexts[language].length];
+  const assignment = action === 'preserve' && family === 'aws-access-key-id' ? 'access_key_id' :
+    family === 'npm-token' ? 'token' : family === 'aws-secret' ? 'secret_value' :
+      family === 'azure-secret' ? 'client_secret' : family === 'anthropic-key' ? 'api_key' :
+        family === 'openai-key' ? 'api_key' : family === 'credential-password' ? 'password' : '';
+  const text = `${context}${assignment ? ` ${assignment}=` : ' '}${value}${language === 'mixed' ? ' — données de contrôle' : ''}`;
+  const span = action === 'preserve' ? [] : finding(text, value, type);
   return {
     id,
     language,
     family,
     expectedAction: action,
     text,
-    findings: action === 'preserve' ? [] : finding(text, token, type),
+    findings: span,
   };
 }
 
@@ -53,19 +78,20 @@ export function buildCorpus() {
   for (const language of languages) {
     for (const [family, prefix] of redactFamilies) {
       for (let ordinal = 1; ordinal <= 3; ordinal += 1) {
-        const token = `${prefix}${language.toUpperCase()}_${String(ordinal).padStart(2, '0')}`;
-        cases.push(makeCase(language, 'redact', family, ordinal, token));
+        const value = `${prefix}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
+        cases.push(makeCase(language, 'redact', family, ordinal, value));
       }
     }
     for (const [family, prefix] of blockFamilies) {
       for (let ordinal = 1; ordinal <= 5; ordinal += 1) {
-        const token = `${prefix}${language.toUpperCase()}_${String(ordinal).padStart(2, '0')}`;
-        cases.push(makeCase(language, 'block', family, ordinal, token, family === 'private-key' ? 'private-key' : 'password'));
+        const value = `${prefix}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
+        cases.push(makeCase(language, 'block', family, ordinal, value, family === 'private-key-material' ? 'private-key' : 'password'));
       }
     }
     for (const [family, token] of preserveFamilies) {
       for (let ordinal = 1; ordinal <= 3; ordinal += 1) {
-        cases.push(makeCase(language, 'preserve', family, ordinal, `${token}_${language.toUpperCase()}_${String(ordinal).padStart(2, '0')}`, 'near-miss'));
+        const value = `${token}${variants[(ordinal - 1) % variants.length]}_${language.toUpperCase()}`;
+        cases.push(makeCase(language, 'preserve', family, ordinal, value, 'near-miss'));
       }
     }
   }
@@ -78,9 +104,9 @@ export function buildCorpus() {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const output = process.argv[2] ?? join(dirname(new URL(import.meta.url).pathname), 'fixtures.json');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const output = process.argv[2] ?? fileURLToPath(new URL('./fixtures.json', import.meta.url));
   await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, `${JSON.stringify(buildCorpus(), null, 2)}\n`, { flag: 'w' });
+  await writeFile(output, `${JSON.stringify(buildCorpus(), null, 2)}\n`, { flag: 'wx' });
   console.log(`wrote ${output}`);
 }

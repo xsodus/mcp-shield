@@ -9,11 +9,12 @@
       "language": "en",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-npm-token-01: npm_SYNTHETIC_TOKEN_EN_01",
+      "text": "The release note mentions token=npm_SYNTHETIC_TOKEN_ALPHA_EN",
       "findings": [
         {
-          "start": 50,
-          "end": 75,
+          "start": 32,
+          "end": 60,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_EN",
           "type": "credential"
         }
       ]
@@ -23,11 +24,12 @@
       "language": "en",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-npm-token-02: npm_SYNTHETIC_TOKEN_EN_02",
+      "text": "A local config review records token=npm_SYNTHETIC_TOKEN_BRAVO_EN",
       "findings": [
         {
-          "start": 50,
-          "end": 75,
+          "start": 36,
+          "end": 64,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_EN",
           "type": "credential"
         }
       ]
@@ -37,11 +39,12 @@
       "language": "en",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-npm-token-03: npm_SYNTHETIC_TOKEN_EN_03",
+      "text": "The test summary contains token=npm_SYNTHETIC_TOKEN_CHARLIE_EN",
       "findings": [
         {
-          "start": 50,
-          "end": 75,
+          "start": 32,
+          "end": 62,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_EN",
           "type": "credential"
         }
       ]
@@ -51,11 +54,12 @@
       "language": "en",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_EN_01",
+      "text": "The release note mentions secret_value=SYNTH_AWS_SECRET_ALPHA_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 83,
+          "start": 39,
+          "end": 64,
+          "text": "SYNTH_AWS_SECRET_ALPHA_EN",
           "type": "credential"
         }
       ]
@@ -65,11 +69,12 @@
       "language": "en",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_EN_02",
+      "text": "A local config review records secret_value=SYNTH_AWS_SECRET_BRAVO_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 83,
+          "start": 43,
+          "end": 68,
+          "text": "SYNTH_AWS_SECRET_BRAVO_EN",
           "type": "credential"
         }
       ]
@@ -79,11 +84,12 @@
       "language": "en",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_EN_03",
+      "text": "The test summary contains secret_value=SYNTH_AWS_SECRET_CHARLIE_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 83,
+          "start": 39,
+          "end": 66,
+          "text": "SYNTH_AWS_SECRET_CHARLIE_EN",
           "type": "credential"
         }
       ]
@@ -93,11 +99,12 @@
       "language": "en",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_EN_01",
+      "text": "The release note mentions client_secret=SYNTH_AZURE_SECRET_ALPHA_EN",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 40,
+          "end": 67,
+          "text": "SYNTH_AZURE_SECRET_ALPHA_EN",
           "type": "credential"
         }
       ]
@@ -107,11 +114,12 @@
       "language": "en",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_EN_02",
+      "text": "A local config review records client_secret=SYNTH_AZURE_SECRET_BRAVO_EN",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 44,
+          "end": 71,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_EN",
           "type": "credential"
         }
       ]
@@ -121,11 +129,12 @@
       "language": "en",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_EN_03",
+      "text": "The test summary contains client_secret=SYNTH_AZURE_SECRET_CHARLIE_EN",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 40,
+          "end": 69,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_EN",
           "type": "credential"
         }
       ]
@@ -135,11 +144,12 @@
       "language": "en",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_01",
+      "text": "The release note mentions api_key=sk-ant-SYNTHETIC_ALPHA_EN",
       "findings": [
         {
-          "start": 54,
-          "end": 94,
+          "start": 34,
+          "end": 59,
+          "text": "sk-ant-SYNTHETIC_ALPHA_EN",
           "type": "credential"
         }
       ]
@@ -149,11 +159,12 @@
       "language": "en",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_02",
+      "text": "A local config review records api_key=sk-ant-SYNTHETIC_BRAVO_EN",
       "findings": [
         {
-          "start": 54,
-          "end": 94,
+          "start": 38,
+          "end": 63,
+          "text": "sk-ant-SYNTHETIC_BRAVO_EN",
           "type": "credential"
         }
       ]
@@ -163,11 +174,12 @@
       "language": "en",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_EN_03",
+      "text": "The test summary contains api_key=sk-ant-SYNTHETIC_CHARLIE_EN",
       "findings": [
         {
-          "start": 54,
-          "end": 94,
+          "start": 34,
+          "end": 61,
+          "text": "sk-ant-SYNTHETIC_CHARLIE_EN",
           "type": "credential"
         }
       ]
@@ -177,11 +189,12 @@
       "language": "en",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_01",
+      "text": "The release note mentions api_key=sk-proj-SYNTHETIC_ALPHA_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 89,
+          "start": 34,
+          "end": 60,
+          "text": "sk-proj-SYNTHETIC_ALPHA_EN",
           "type": "credential"
         }
       ]
@@ -191,11 +204,12 @@
       "language": "en",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_02",
+      "text": "A local config review records api_key=sk-proj-SYNTHETIC_BRAVO_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 89,
+          "start": 38,
+          "end": 64,
+          "text": "sk-proj-SYNTHETIC_BRAVO_EN",
           "type": "credential"
         }
       ]
@@ -205,151 +219,162 @@
       "language": "en",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic English fixture en-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_EN_03",
+      "text": "The test summary contains api_key=sk-proj-SYNTHETIC_CHARLIE_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 89,
+          "start": 34,
+          "end": 62,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_EN",
           "type": "credential"
         }
       ]
     },
     {
-      "id": "en-block-password-01",
+      "id": "en-block-credential-password-01",
       "language": "en",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-password-01: password=synthetic-block-EN_01",
+      "text": "The release note mentions password=synthetic-value-ALPHA_EN",
       "findings": [
         {
-          "start": 48,
-          "end": 78,
+          "start": 35,
+          "end": 59,
+          "text": "synthetic-value-ALPHA_EN",
           "type": "password"
         }
       ]
     },
     {
-      "id": "en-block-password-02",
+      "id": "en-block-credential-password-02",
       "language": "en",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-password-02: password=synthetic-block-EN_02",
+      "text": "A local config review records password=synthetic-value-BRAVO_EN",
       "findings": [
         {
-          "start": 48,
-          "end": 78,
+          "start": 39,
+          "end": 63,
+          "text": "synthetic-value-BRAVO_EN",
           "type": "password"
         }
       ]
     },
     {
-      "id": "en-block-password-03",
+      "id": "en-block-credential-password-03",
       "language": "en",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-password-03: password=synthetic-block-EN_03",
+      "text": "The test summary contains password=synthetic-value-CHARLIE_EN",
       "findings": [
         {
-          "start": 48,
-          "end": 78,
+          "start": 35,
+          "end": 61,
+          "text": "synthetic-value-CHARLIE_EN",
           "type": "password"
         }
       ]
     },
     {
-      "id": "en-block-password-04",
+      "id": "en-block-credential-password-04",
       "language": "en",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-password-04: password=synthetic-block-EN_04",
+      "text": "A support handoff quotes password=synthetic-value-DELTA_EN",
       "findings": [
         {
-          "start": 48,
-          "end": 78,
+          "start": 34,
+          "end": 58,
+          "text": "synthetic-value-DELTA_EN",
           "type": "password"
         }
       ]
     },
     {
-      "id": "en-block-password-05",
+      "id": "en-block-credential-password-05",
       "language": "en",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-password-05: password=synthetic-block-EN_05",
+      "text": "The migration checklist includes password=synthetic-value-ECHO_EN",
       "findings": [
         {
-          "start": 48,
-          "end": 78,
+          "start": 42,
+          "end": 65,
+          "text": "synthetic-value-ECHO_EN",
           "type": "password"
         }
       ]
     },
     {
-      "id": "en-block-private-key-01",
+      "id": "en-block-private-key-material-01",
       "language": "en",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_01",
+      "text": "The release note mentions -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 100,
+          "start": 26,
+          "end": 78,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_EN",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "en-block-private-key-02",
+      "id": "en-block-private-key-material-02",
       "language": "en",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_02",
+      "text": "A local config review records -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 100,
+          "start": 30,
+          "end": 82,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_EN",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "en-block-private-key-03",
+      "id": "en-block-private-key-material-03",
       "language": "en",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_03",
+      "text": "The test summary contains -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 100,
+          "start": 26,
+          "end": 80,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_EN",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "en-block-private-key-04",
+      "id": "en-block-private-key-material-04",
       "language": "en",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_04",
+      "text": "A support handoff quotes -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 100,
+          "start": 25,
+          "end": 77,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_EN",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "en-block-private-key-05",
+      "id": "en-block-private-key-material-05",
       "language": "en",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic English fixture en-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_EN_05",
+      "text": "The migration checklist includes -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_EN",
       "findings": [
         {
-          "start": 51,
-          "end": 100,
+          "start": 33,
+          "end": 84,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_EN",
           "type": "private-key"
         }
       ]
@@ -359,7 +384,7 @@
       "language": "en",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__EN_01",
+      "text": "The release note mentions access_key_id=AKIA_SYNTHETIC_IDENTIFIER_ALPHA_EN",
       "findings": []
     },
     {
@@ -367,7 +392,7 @@
       "language": "en",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__EN_02",
+      "text": "A local config review records access_key_id=AKIA_SYNTHETIC_IDENTIFIER_BRAVO_EN",
       "findings": []
     },
     {
@@ -375,7 +400,7 @@
       "language": "en",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__EN_03",
+      "text": "The test summary contains access_key_id=AKIA_SYNTHETIC_IDENTIFIER_CHARLIE_EN",
       "findings": []
     },
     {
@@ -383,7 +408,7 @@
       "language": "en",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_EN_01",
+      "text": "The release note mentions 0123456789abcdef0123456789abcdefALPHA_EN",
       "findings": []
     },
     {
@@ -391,7 +416,7 @@
       "language": "en",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_EN_02",
+      "text": "A local config review records 0123456789abcdef0123456789abcdefBRAVO_EN",
       "findings": []
     },
     {
@@ -399,7 +424,7 @@
       "language": "en",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_EN_03",
+      "text": "The test summary contains 0123456789abcdef0123456789abcdefCHARLIE_EN",
       "findings": []
     },
     {
@@ -407,7 +432,7 @@
       "language": "en",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_01",
+      "text": "The release note mentions <REDACTED_SYNTHETIC_PLACEHOLDER>ALPHA_EN",
       "findings": []
     },
     {
@@ -415,7 +440,7 @@
       "language": "en",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_02",
+      "text": "A local config review records <REDACTED_SYNTHETIC_PLACEHOLDER>BRAVO_EN",
       "findings": []
     },
     {
@@ -423,7 +448,7 @@
       "language": "en",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_EN_03",
+      "text": "The test summary contains <REDACTED_SYNTHETIC_PLACEHOLDER>CHARLIE_EN",
       "findings": []
     },
     {
@@ -431,7 +456,7 @@
       "language": "en",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-clean-text-01: no credential here; synthetic clean control_EN_01",
+      "text": "The release note mentions no credential here; synthetic clean controlALPHA_EN",
       "findings": []
     },
     {
@@ -439,7 +464,7 @@
       "language": "en",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-clean-text-02: no credential here; synthetic clean control_EN_02",
+      "text": "A local config review records no credential here; synthetic clean controlBRAVO_EN",
       "findings": []
     },
     {
@@ -447,7 +472,7 @@
       "language": "en",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-clean-text-03: no credential here; synthetic clean control_EN_03",
+      "text": "The test summary contains no credential here; synthetic clean controlCHARLIE_EN",
       "findings": []
     },
     {
@@ -455,7 +480,7 @@
       "language": "en",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-near-miss-01: token-like prose without an assignment_EN_01",
+      "text": "The release note mentions token-like prose without an assignmentALPHA_EN",
       "findings": []
     },
     {
@@ -463,7 +488,7 @@
       "language": "en",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-near-miss-02: token-like prose without an assignment_EN_02",
+      "text": "A local config review records token-like prose without an assignmentBRAVO_EN",
       "findings": []
     },
     {
@@ -471,7 +496,7 @@
       "language": "en",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic English fixture en-preserve-near-miss-03: token-like prose without an assignment_EN_03",
+      "text": "The test summary contains token-like prose without an assignmentCHARLIE_EN",
       "findings": []
     },
     {
@@ -479,11 +504,12 @@
       "language": "th",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-01: npm_SYNTHETIC_TOKEN_TH_01",
+      "text": "บันทึกการทดสอบระบุ token=npm_SYNTHETIC_TOKEN_ALPHA_TH",
       "findings": [
         {
-          "start": 52,
-          "end": 77,
+          "start": 25,
+          "end": 53,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_TH",
           "type": "credential"
         }
       ]
@@ -493,11 +519,12 @@
       "language": "th",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-02: npm_SYNTHETIC_TOKEN_TH_02",
+      "text": "สรุปการตรวจสอบมี token=npm_SYNTHETIC_TOKEN_BRAVO_TH",
       "findings": [
         {
-          "start": 52,
-          "end": 77,
+          "start": 23,
+          "end": 51,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_TH",
           "type": "credential"
         }
       ]
@@ -507,11 +534,12 @@
       "language": "th",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-npm-token-03: npm_SYNTHETIC_TOKEN_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ token=npm_SYNTHETIC_TOKEN_CHARLIE_TH",
       "findings": [
         {
-          "start": 52,
-          "end": 77,
+          "start": 29,
+          "end": 59,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_TH",
           "type": "credential"
         }
       ]
@@ -521,11 +549,12 @@
       "language": "th",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_TH_01",
+      "text": "บันทึกการทดสอบระบุ secret_value=SYNTH_AWS_SECRET_ALPHA_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 85,
+          "start": 32,
+          "end": 57,
+          "text": "SYNTH_AWS_SECRET_ALPHA_TH",
           "type": "credential"
         }
       ]
@@ -535,11 +564,12 @@
       "language": "th",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_TH_02",
+      "text": "สรุปการตรวจสอบมี secret_value=SYNTH_AWS_SECRET_BRAVO_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 85,
+          "start": 30,
+          "end": 55,
+          "text": "SYNTH_AWS_SECRET_BRAVO_TH",
           "type": "credential"
         }
       ]
@@ -549,11 +579,12 @@
       "language": "th",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ secret_value=SYNTH_AWS_SECRET_CHARLIE_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 85,
+          "start": 36,
+          "end": 63,
+          "text": "SYNTH_AWS_SECRET_CHARLIE_TH",
           "type": "credential"
         }
       ]
@@ -563,11 +594,12 @@
       "language": "th",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_TH_01",
+      "text": "บันทึกการทดสอบระบุ client_secret=SYNTH_AZURE_SECRET_ALPHA_TH",
       "findings": [
         {
-          "start": 55,
-          "end": 93,
+          "start": 33,
+          "end": 60,
+          "text": "SYNTH_AZURE_SECRET_ALPHA_TH",
           "type": "credential"
         }
       ]
@@ -577,11 +609,12 @@
       "language": "th",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_TH_02",
+      "text": "สรุปการตรวจสอบมี client_secret=SYNTH_AZURE_SECRET_BRAVO_TH",
       "findings": [
         {
-          "start": 55,
-          "end": 93,
+          "start": 31,
+          "end": 58,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_TH",
           "type": "credential"
         }
       ]
@@ -591,11 +624,12 @@
       "language": "th",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ client_secret=SYNTH_AZURE_SECRET_CHARLIE_TH",
       "findings": [
         {
-          "start": 55,
-          "end": 93,
+          "start": 37,
+          "end": 66,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_TH",
           "type": "credential"
         }
       ]
@@ -605,11 +639,12 @@
       "language": "th",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_01",
+      "text": "บันทึกการทดสอบระบุ api_key=sk-ant-SYNTHETIC_ALPHA_TH",
       "findings": [
         {
-          "start": 56,
-          "end": 96,
+          "start": 27,
+          "end": 52,
+          "text": "sk-ant-SYNTHETIC_ALPHA_TH",
           "type": "credential"
         }
       ]
@@ -619,11 +654,12 @@
       "language": "th",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_02",
+      "text": "สรุปการตรวจสอบมี api_key=sk-ant-SYNTHETIC_BRAVO_TH",
       "findings": [
         {
-          "start": 56,
-          "end": 96,
+          "start": 25,
+          "end": 50,
+          "text": "sk-ant-SYNTHETIC_BRAVO_TH",
           "type": "credential"
         }
       ]
@@ -633,11 +669,12 @@
       "language": "th",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ api_key=sk-ant-SYNTHETIC_CHARLIE_TH",
       "findings": [
         {
-          "start": 56,
-          "end": 96,
+          "start": 31,
+          "end": 58,
+          "text": "sk-ant-SYNTHETIC_CHARLIE_TH",
           "type": "credential"
         }
       ]
@@ -647,11 +684,12 @@
       "language": "th",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_01",
+      "text": "บันทึกการทดสอบระบุ api_key=sk-proj-SYNTHETIC_ALPHA_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 27,
+          "end": 53,
+          "text": "sk-proj-SYNTHETIC_ALPHA_TH",
           "type": "credential"
         }
       ]
@@ -661,11 +699,12 @@
       "language": "th",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_02",
+      "text": "สรุปการตรวจสอบมี api_key=sk-proj-SYNTHETIC_BRAVO_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 25,
+          "end": 51,
+          "text": "sk-proj-SYNTHETIC_BRAVO_TH",
           "type": "credential"
         }
       ]
@@ -675,151 +714,162 @@
       "language": "th",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ api_key=sk-proj-SYNTHETIC_CHARLIE_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 91,
+          "start": 31,
+          "end": 59,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_TH",
           "type": "credential"
         }
       ]
     },
     {
-      "id": "th-block-password-01",
+      "id": "th-block-credential-password-01",
       "language": "th",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-01: password=synthetic-block-TH_01",
+      "text": "บันทึกการทดสอบระบุ password=synthetic-value-ALPHA_TH",
       "findings": [
         {
-          "start": 50,
-          "end": 80,
+          "start": 28,
+          "end": 52,
+          "text": "synthetic-value-ALPHA_TH",
           "type": "password"
         }
       ]
     },
     {
-      "id": "th-block-password-02",
+      "id": "th-block-credential-password-02",
       "language": "th",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-02: password=synthetic-block-TH_02",
+      "text": "สรุปการตรวจสอบมี password=synthetic-value-BRAVO_TH",
       "findings": [
         {
-          "start": 50,
-          "end": 80,
+          "start": 26,
+          "end": 50,
+          "text": "synthetic-value-BRAVO_TH",
           "type": "password"
         }
       ]
     },
     {
-      "id": "th-block-password-03",
+      "id": "th-block-credential-password-03",
       "language": "th",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-03: password=synthetic-block-TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ password=synthetic-value-CHARLIE_TH",
       "findings": [
         {
-          "start": 50,
-          "end": 80,
+          "start": 32,
+          "end": 58,
+          "text": "synthetic-value-CHARLIE_TH",
           "type": "password"
         }
       ]
     },
     {
-      "id": "th-block-password-04",
+      "id": "th-block-credential-password-04",
       "language": "th",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-04: password=synthetic-block-TH_04",
+      "text": "บันทึกการส่งมอบอ้างถึง password=synthetic-value-DELTA_TH",
       "findings": [
         {
-          "start": 50,
-          "end": 80,
+          "start": 32,
+          "end": 56,
+          "text": "synthetic-value-DELTA_TH",
           "type": "password"
         }
       ]
     },
     {
-      "id": "th-block-password-05",
+      "id": "th-block-credential-password-05",
       "language": "th",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-password-05: password=synthetic-block-TH_05",
+      "text": "รายการย้ายระบบมี password=synthetic-value-ECHO_TH",
       "findings": [
         {
-          "start": 50,
-          "end": 80,
+          "start": 26,
+          "end": 49,
+          "text": "synthetic-value-ECHO_TH",
           "type": "password"
         }
       ]
     },
     {
-      "id": "th-block-private-key-01",
+      "id": "th-block-private-key-material-01",
       "language": "th",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_01",
+      "text": "บันทึกการทดสอบระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 102,
+          "start": 19,
+          "end": 71,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_TH",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "th-block-private-key-02",
+      "id": "th-block-private-key-material-02",
       "language": "th",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_02",
+      "text": "สรุปการตรวจสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 102,
+          "start": 17,
+          "end": 69,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_TH",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "th-block-private-key-03",
+      "id": "th-block-private-key-material-03",
       "language": "th",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 102,
+          "start": 23,
+          "end": 77,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_TH",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "th-block-private-key-04",
+      "id": "th-block-private-key-material-04",
       "language": "th",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_04",
+      "text": "บันทึกการส่งมอบอ้างถึง -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 102,
+          "start": 23,
+          "end": 75,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_TH",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "th-block-private-key-05",
+      "id": "th-block-private-key-material-05",
       "language": "th",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_TH_05",
+      "text": "รายการย้ายระบบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_TH",
       "findings": [
         {
-          "start": 53,
-          "end": 102,
+          "start": 17,
+          "end": 68,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_TH",
           "type": "private-key"
         }
       ]
@@ -829,7 +879,7 @@
       "language": "th",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__TH_01",
+      "text": "บันทึกการทดสอบระบุ access_key_id=AKIA_SYNTHETIC_IDENTIFIER_ALPHA_TH",
       "findings": []
     },
     {
@@ -837,7 +887,7 @@
       "language": "th",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__TH_02",
+      "text": "สรุปการตรวจสอบมี access_key_id=AKIA_SYNTHETIC_IDENTIFIER_BRAVO_TH",
       "findings": []
     },
     {
@@ -845,7 +895,7 @@
       "language": "th",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ access_key_id=AKIA_SYNTHETIC_IDENTIFIER_CHARLIE_TH",
       "findings": []
     },
     {
@@ -853,7 +903,7 @@
       "language": "th",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_TH_01",
+      "text": "บันทึกการทดสอบระบุ 0123456789abcdef0123456789abcdefALPHA_TH",
       "findings": []
     },
     {
@@ -861,7 +911,7 @@
       "language": "th",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_TH_02",
+      "text": "สรุปการตรวจสอบมี 0123456789abcdef0123456789abcdefBRAVO_TH",
       "findings": []
     },
     {
@@ -869,7 +919,7 @@
       "language": "th",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ 0123456789abcdef0123456789abcdefCHARLIE_TH",
       "findings": []
     },
     {
@@ -877,7 +927,7 @@
       "language": "th",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_01",
+      "text": "บันทึกการทดสอบระบุ <REDACTED_SYNTHETIC_PLACEHOLDER>ALPHA_TH",
       "findings": []
     },
     {
@@ -885,7 +935,7 @@
       "language": "th",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_02",
+      "text": "สรุปการตรวจสอบมี <REDACTED_SYNTHETIC_PLACEHOLDER>BRAVO_TH",
       "findings": []
     },
     {
@@ -893,7 +943,7 @@
       "language": "th",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ <REDACTED_SYNTHETIC_PLACEHOLDER>CHARLIE_TH",
       "findings": []
     },
     {
@@ -901,7 +951,7 @@
       "language": "th",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-01: no credential here; synthetic clean control_TH_01",
+      "text": "บันทึกการทดสอบระบุ no credential here; synthetic clean controlALPHA_TH",
       "findings": []
     },
     {
@@ -909,7 +959,7 @@
       "language": "th",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-02: no credential here; synthetic clean control_TH_02",
+      "text": "สรุปการตรวจสอบมี no credential here; synthetic clean controlBRAVO_TH",
       "findings": []
     },
     {
@@ -917,7 +967,7 @@
       "language": "th",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-clean-text-03: no credential here; synthetic clean control_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ no credential here; synthetic clean controlCHARLIE_TH",
       "findings": []
     },
     {
@@ -925,7 +975,7 @@
       "language": "th",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-01: token-like prose without an assignment_TH_01",
+      "text": "บันทึกการทดสอบระบุ token-like prose without an assignmentALPHA_TH",
       "findings": []
     },
     {
@@ -933,7 +983,7 @@
       "language": "th",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-02: token-like prose without an assignment_TH_02",
+      "text": "สรุปการตรวจสอบมี token-like prose without an assignmentBRAVO_TH",
       "findings": []
     },
     {
@@ -941,7 +991,7 @@
       "language": "th",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "ฟิกซ์เจอร์สังเคราะห์ภาษาไทย th-preserve-near-miss-03: token-like prose without an assignment_TH_03",
+      "text": "ตัวอย่างการตั้งค่าระบุ token-like prose without an assignmentCHARLIE_TH",
       "findings": []
     },
     {
@@ -949,11 +999,12 @@
       "language": "mixed",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-01: npm_SYNTHETIC_TOKEN_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ token=npm_SYNTHETIC_TOKEN_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 57,
-          "end": 85,
+          "start": 36,
+          "end": 67,
+          "text": "npm_SYNTHETIC_TOKEN_ALPHA_MIXED",
           "type": "credential"
         }
       ]
@@ -963,11 +1014,12 @@
       "language": "mixed",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-02: npm_SYNTHETIC_TOKEN_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี token=npm_SYNTHETIC_TOKEN_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 57,
-          "end": 85,
+          "start": 43,
+          "end": 74,
+          "text": "npm_SYNTHETIC_TOKEN_BRAVO_MIXED",
           "type": "credential"
         }
       ]
@@ -977,11 +1029,12 @@
       "language": "mixed",
       "family": "npm-token",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-npm-token-03: npm_SYNTHETIC_TOKEN_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี token=npm_SYNTHETIC_TOKEN_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 57,
-          "end": 85,
+          "start": 40,
+          "end": 73,
+          "text": "npm_SYNTHETIC_TOKEN_CHARLIE_MIXED",
           "type": "credential"
         }
       ]
@@ -991,11 +1044,12 @@
       "language": "mixed",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-01: awsSecret=SYNTH_AWS_SECRET_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ secret_value=SYNTH_AWS_SECRET_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 93,
+          "start": 43,
+          "end": 71,
+          "text": "SYNTH_AWS_SECRET_ALPHA_MIXED",
           "type": "credential"
         }
       ]
@@ -1005,11 +1059,12 @@
       "language": "mixed",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-02: awsSecret=SYNTH_AWS_SECRET_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี secret_value=SYNTH_AWS_SECRET_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 93,
+          "start": 50,
+          "end": 78,
+          "text": "SYNTH_AWS_SECRET_BRAVO_MIXED",
           "type": "credential"
         }
       ]
@@ -1019,11 +1074,12 @@
       "language": "mixed",
       "family": "aws-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-aws-secret-03: awsSecret=SYNTH_AWS_SECRET_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี secret_value=SYNTH_AWS_SECRET_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 93,
+          "start": 47,
+          "end": 77,
+          "text": "SYNTH_AWS_SECRET_CHARLIE_MIXED",
           "type": "credential"
         }
       ]
@@ -1033,11 +1089,12 @@
       "language": "mixed",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-01: client_secret=SYNTH_AZURE_SECRET_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ client_secret=SYNTH_AZURE_SECRET_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 60,
-          "end": 101,
+          "start": 44,
+          "end": 74,
+          "text": "SYNTH_AZURE_SECRET_ALPHA_MIXED",
           "type": "credential"
         }
       ]
@@ -1047,11 +1104,12 @@
       "language": "mixed",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-02: client_secret=SYNTH_AZURE_SECRET_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี client_secret=SYNTH_AZURE_SECRET_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 60,
-          "end": 101,
+          "start": 51,
+          "end": 81,
+          "text": "SYNTH_AZURE_SECRET_BRAVO_MIXED",
           "type": "credential"
         }
       ]
@@ -1061,11 +1119,12 @@
       "language": "mixed",
       "family": "azure-secret",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-azure-secret-03: client_secret=SYNTH_AZURE_SECRET_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี client_secret=SYNTH_AZURE_SECRET_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 60,
-          "end": 101,
+          "start": 48,
+          "end": 80,
+          "text": "SYNTH_AZURE_SECRET_CHARLIE_MIXED",
           "type": "credential"
         }
       ]
@@ -1075,11 +1134,12 @@
       "language": "mixed",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-01: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ api_key=sk-ant-SYNTHETIC_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 61,
-          "end": 104,
+          "start": 38,
+          "end": 66,
+          "text": "sk-ant-SYNTHETIC_ALPHA_MIXED",
           "type": "credential"
         }
       ]
@@ -1089,11 +1149,12 @@
       "language": "mixed",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-02: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี api_key=sk-ant-SYNTHETIC_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 61,
-          "end": 104,
+          "start": 45,
+          "end": 73,
+          "text": "sk-ant-SYNTHETIC_BRAVO_MIXED",
           "type": "credential"
         }
       ]
@@ -1103,11 +1164,12 @@
       "language": "mixed",
       "family": "anthropic-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-anthropic-key-03: ANTHROPIC_API_KEY=sk-ant-SYNTHETIC_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี api_key=sk-ant-SYNTHETIC_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 61,
-          "end": 104,
+          "start": 42,
+          "end": 72,
+          "text": "sk-ant-SYNTHETIC_CHARLIE_MIXED",
           "type": "credential"
         }
       ]
@@ -1117,11 +1179,12 @@
       "language": "mixed",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-01: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ api_key=sk-proj-SYNTHETIC_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 99,
+          "start": 38,
+          "end": 67,
+          "text": "sk-proj-SYNTHETIC_ALPHA_MIXED",
           "type": "credential"
         }
       ]
@@ -1131,11 +1194,12 @@
       "language": "mixed",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-02: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี api_key=sk-proj-SYNTHETIC_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 99,
+          "start": 45,
+          "end": 74,
+          "text": "sk-proj-SYNTHETIC_BRAVO_MIXED",
           "type": "credential"
         }
       ]
@@ -1145,151 +1209,162 @@
       "language": "mixed",
       "family": "openai-key",
       "expectedAction": "redact",
-      "text": "Synthetic mixed / ไทย fixture mixed-redact-openai-key-03: OPENAI_API_KEY=sk-proj-SYNTHETIC_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี api_key=sk-proj-SYNTHETIC_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 99,
+          "start": 42,
+          "end": 73,
+          "text": "sk-proj-SYNTHETIC_CHARLIE_MIXED",
           "type": "credential"
         }
       ]
     },
     {
-      "id": "mixed-block-password-01",
+      "id": "mixed-block-credential-password-01",
       "language": "mixed",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-password-01: password=synthetic-block-MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ password=synthetic-value-ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 55,
-          "end": 88,
+          "start": 39,
+          "end": 66,
+          "text": "synthetic-value-ALPHA_MIXED",
           "type": "password"
         }
       ]
     },
     {
-      "id": "mixed-block-password-02",
+      "id": "mixed-block-credential-password-02",
       "language": "mixed",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-password-02: password=synthetic-block-MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี password=synthetic-value-BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 55,
-          "end": 88,
+          "start": 46,
+          "end": 73,
+          "text": "synthetic-value-BRAVO_MIXED",
           "type": "password"
         }
       ]
     },
     {
-      "id": "mixed-block-password-03",
+      "id": "mixed-block-credential-password-03",
       "language": "mixed",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-password-03: password=synthetic-block-MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี password=synthetic-value-CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 55,
-          "end": 88,
+          "start": 43,
+          "end": 72,
+          "text": "synthetic-value-CHARLIE_MIXED",
           "type": "password"
         }
       ]
     },
     {
-      "id": "mixed-block-password-04",
+      "id": "mixed-block-credential-password-04",
       "language": "mixed",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-password-04: password=synthetic-block-MIXED_04 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A support handoff / การส่งมอบอ้างถึง password=synthetic-value-DELTA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 55,
-          "end": 88,
+          "start": 46,
+          "end": 73,
+          "text": "synthetic-value-DELTA_MIXED",
           "type": "password"
         }
       ]
     },
     {
-      "id": "mixed-block-password-05",
+      "id": "mixed-block-credential-password-05",
       "language": "mixed",
-      "family": "password",
+      "family": "credential-password",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-password-05: password=synthetic-block-MIXED_05 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The migration checklist / รายการย้ายระบบมี password=synthetic-value-ECHO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 55,
-          "end": 88,
+          "start": 52,
+          "end": 78,
+          "text": "synthetic-value-ECHO_MIXED",
           "type": "password"
         }
       ]
     },
     {
-      "id": "mixed-block-private-key-01",
+      "id": "mixed-block-private-key-material-01",
       "language": "mixed",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-01: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 110,
+          "start": 30,
+          "end": 85,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ALPHA_MIXED",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "mixed-block-private-key-02",
+      "id": "mixed-block-private-key-material-02",
       "language": "mixed",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-02: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 110,
+          "start": 37,
+          "end": 92,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_BRAVO_MIXED",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "mixed-block-private-key-03",
+      "id": "mixed-block-private-key-material-03",
       "language": "mixed",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-03: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 110,
+          "start": 34,
+          "end": 91,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_CHARLIE_MIXED",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "mixed-block-private-key-04",
+      "id": "mixed-block-private-key-material-04",
       "language": "mixed",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-04: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_04 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A support handoff / การส่งมอบอ้างถึง -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 110,
+          "start": 37,
+          "end": 92,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_DELTA_MIXED",
           "type": "private-key"
         }
       ]
     },
     {
-      "id": "mixed-block-private-key-05",
+      "id": "mixed-block-private-key-material-05",
       "language": "mixed",
-      "family": "private-key",
+      "family": "private-key-material",
       "expectedAction": "block",
-      "text": "Synthetic mixed / ไทย fixture mixed-block-private-key-05: -----BEGIN PRIVATE KEY----- SYNTHETIC_BLOCK_MIXED_05 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The migration checklist / รายการย้ายระบบมี -----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_MIXED — données de contrôle",
       "findings": [
         {
-          "start": 58,
-          "end": 110,
+          "start": 43,
+          "end": 97,
+          "text": "-----BEGIN PRIVATE KEY----- SYNTHETIC_VALUE_ECHO_MIXED",
           "type": "private-key"
         }
       ]
@@ -1299,7 +1374,7 @@
       "language": "mixed",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-01: AKIA_SYNTHETIC_IDENTIFIER__MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ access_key_id=AKIA_SYNTHETIC_IDENTIFIER_ALPHA_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1307,7 +1382,7 @@
       "language": "mixed",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-02: AKIA_SYNTHETIC_IDENTIFIER__MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี access_key_id=AKIA_SYNTHETIC_IDENTIFIER_BRAVO_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1315,7 +1390,7 @@
       "language": "mixed",
       "family": "aws-access-key-id",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-aws-access-key-id-03: AKIA_SYNTHETIC_IDENTIFIER__MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี access_key_id=AKIA_SYNTHETIC_IDENTIFIER_CHARLIE_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1323,7 +1398,7 @@
       "language": "mixed",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-01: 0123456789abcdef0123456789abcdef_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ 0123456789abcdef0123456789abcdefALPHA_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1331,7 +1406,7 @@
       "language": "mixed",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-02: 0123456789abcdef0123456789abcdef_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี 0123456789abcdef0123456789abcdefBRAVO_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1339,7 +1414,7 @@
       "language": "mixed",
       "family": "lookalike-hash",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-lookalike-hash-03: 0123456789abcdef0123456789abcdef_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี 0123456789abcdef0123456789abcdefCHARLIE_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1347,7 +1422,7 @@
       "language": "mixed",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-01: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ <REDACTED_SYNTHETIC_PLACEHOLDER>ALPHA_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1355,7 +1430,7 @@
       "language": "mixed",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-02: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี <REDACTED_SYNTHETIC_PLACEHOLDER>BRAVO_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1363,7 +1438,7 @@
       "language": "mixed",
       "family": "placeholder",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-placeholder-03: <REDACTED_SYNTHETIC_PLACEHOLDER>_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี <REDACTED_SYNTHETIC_PLACEHOLDER>CHARLIE_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1371,7 +1446,7 @@
       "language": "mixed",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-01: no credential here; synthetic clean control_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ no credential here; synthetic clean controlALPHA_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1379,7 +1454,7 @@
       "language": "mixed",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-02: no credential here; synthetic clean control_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี no credential here; synthetic clean controlBRAVO_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1387,7 +1462,7 @@
       "language": "mixed",
       "family": "clean-text",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-clean-text-03: no credential here; synthetic clean control_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี no credential here; synthetic clean controlCHARLIE_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1395,7 +1470,7 @@
       "language": "mixed",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-01: token-like prose without an assignment_MIXED_01 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The release note / บันทึกระบุ token-like prose without an assignmentALPHA_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1403,7 +1478,7 @@
       "language": "mixed",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-02: token-like prose without an assignment_MIXED_02 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "A local config review / การตรวจสอบมี token-like prose without an assignmentBRAVO_MIXED — données de contrôle",
       "findings": []
     },
     {
@@ -1411,7 +1486,7 @@
       "language": "mixed",
       "family": "near-miss",
       "expectedAction": "preserve",
-      "text": "Synthetic mixed / ไทย fixture mixed-preserve-near-miss-03: token-like prose without an assignment_MIXED_03 — ตรวจสอบด้วยข้อมูลสังเคราะห์",
+      "text": "The test summary / สรุปการทดสอบมี token-like prose without an assignmentCHARLIE_MIXED — données de contrôle",
       "findings": []
     }
   ]
