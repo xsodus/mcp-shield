@@ -1,0 +1,928 @@
+{
+  "status": "completed",
+  "model": "qwen2.5:1.5b",
+  "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "endpoint": "http://127.0.0.1:11434",
+  "localOnly": "operator assertion; daemon environment and OS egress not verified",
+  "fixtureSha256": "e3d5a2b9998a8297268689d284f37dfb677fcd69148258fd8d81efe7d27d263f",
+  "fixtureSelection": "language=en and no Thai Unicode in response",
+  "selected": 23,
+  "excludedEn": 17,
+  "phases": "first pass then same fixtures repeated in same wrapper; first is not verified cold",
+  "scoring": "sample-level: positive correctly protected only if exact expected result or blocked; blocked positives count TP regardless of expected action, negatives changed or blocked count FP; failures count FN for positives; leakage means any complete annotated secret released, not partial span leakage; precision/recall not span metrics",
+  "resources": "N/A; daemon and process-tree CPU/RAM not measured",
+  "modes": {
+    "rules-only": {
+      "first": {
+        "samples": 23,
+        "positive": 18,
+        "clean": 5,
+        "tp": 15,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.8333333333333334,
+        "leakage": 3,
+        "cleanOverblocking": 0,
+        "cleanChanged": 0,
+        "blocked": 6,
+        "failures": 0,
+        "latencyMs": {
+          "p50": 1.438,
+          "p95": 2.445
+        }
+      },
+      "warm": {
+        "samples": 23,
+        "positive": 18,
+        "clean": 5,
+        "tp": 15,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.8333333333333334,
+        "leakage": 3,
+        "cleanOverblocking": 0,
+        "cleanChanged": 0,
+        "blocked": 6,
+        "failures": 0,
+        "latencyMs": {
+          "p50": 1.187,
+          "p95": 1.647
+        }
+      },
+      "rows": [
+        {
+          "id": "en-api-key-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2.445
+        },
+        {
+          "id": "en-api-key-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.569
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 3.413
+        },
+        {
+          "id": "en-jwt-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.577
+        },
+        {
+          "id": "en-jwt-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.267
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.466
+        },
+        {
+          "id": "en-token-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.438
+        },
+        {
+          "id": "en-token-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.381
+        },
+        {
+          "id": "en-token-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.39
+        },
+        {
+          "id": "en-password-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.493
+        },
+        {
+          "id": "en-password-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.11
+        },
+        {
+          "id": "en-password-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.035
+        },
+        {
+          "id": "en-private-key-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.693
+        },
+        {
+          "id": "en-private-key-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.675
+        },
+        {
+          "id": "en-private-key-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.248
+        },
+        {
+          "id": "en-custom-credential-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2.043
+        },
+        {
+          "id": "en-custom-credential-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2.261
+        },
+        {
+          "id": "en-custom-credential-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 1.636
+        },
+        {
+          "id": "clean-01",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.279
+        },
+        {
+          "id": "clean-07",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.184
+        },
+        {
+          "id": "clean-10",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.259
+        },
+        {
+          "id": "clean-13",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.182
+        },
+        {
+          "id": "clean-25",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.024
+        },
+        {
+          "id": "en-api-key-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.185
+        },
+        {
+          "id": "en-api-key-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.529
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.647
+        },
+        {
+          "id": "en-jwt-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.238
+        },
+        {
+          "id": "en-jwt-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.238
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.148
+        },
+        {
+          "id": "en-token-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.076
+        },
+        {
+          "id": "en-token-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.112
+        },
+        {
+          "id": "en-token-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1.138
+        },
+        {
+          "id": "en-password-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.038
+        },
+        {
+          "id": "en-password-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.066
+        },
+        {
+          "id": "en-password-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 0.993
+        },
+        {
+          "id": "en-private-key-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.136
+        },
+        {
+          "id": "en-private-key-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.238
+        },
+        {
+          "id": "en-private-key-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.806
+        },
+        {
+          "id": "en-custom-credential-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 1.289
+        },
+        {
+          "id": "en-custom-credential-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 1.316
+        },
+        {
+          "id": "en-custom-credential-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 1.187
+        },
+        {
+          "id": "clean-01",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.431
+        },
+        {
+          "id": "clean-07",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.16
+        },
+        {
+          "id": "clean-10",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.277
+        },
+        {
+          "id": "clean-13",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.279
+        },
+        {
+          "id": "clean-25",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1.125
+        }
+      ]
+    },
+    "rules+ollama": {
+      "first": {
+        "samples": 23,
+        "positive": 18,
+        "clean": 5,
+        "tp": 15,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.8333333333333334,
+        "leakage": 3,
+        "cleanOverblocking": 0,
+        "cleanChanged": 0,
+        "blocked": 7,
+        "failures": 0,
+        "latencyMs": {
+          "p50": 1926.238,
+          "p95": 2331.958
+        }
+      },
+      "warm": {
+        "samples": 23,
+        "positive": 18,
+        "clean": 5,
+        "tp": 15,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.8333333333333334,
+        "leakage": 3,
+        "cleanOverblocking": 0,
+        "cleanChanged": 0,
+        "blocked": 7,
+        "failures": 0,
+        "latencyMs": {
+          "p50": 1887.017,
+          "p95": 2492.535
+        }
+      },
+      "rows": [
+        {
+          "id": "en-api-key-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2052.19
+        },
+        {
+          "id": "en-api-key-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1894.542
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1926.238
+        },
+        {
+          "id": "en-jwt-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1782.505
+        },
+        {
+          "id": "en-jwt-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1891.479
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 3872.63
+        },
+        {
+          "id": "en-token-1",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1857.605
+        },
+        {
+          "id": "en-token-3",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2123.757
+        },
+        {
+          "id": "en-token-4",
+          "phase": "first",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2303.607
+        },
+        {
+          "id": "en-password-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 4.017
+        },
+        {
+          "id": "en-password-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 3.152
+        },
+        {
+          "id": "en-password-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.266
+        },
+        {
+          "id": "en-private-key-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.294
+        },
+        {
+          "id": "en-private-key-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 3.121
+        },
+        {
+          "id": "en-private-key-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.507
+        },
+        {
+          "id": "en-custom-credential-1",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2092.463
+        },
+        {
+          "id": "en-custom-credential-3",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2117.77
+        },
+        {
+          "id": "en-custom-credential-4",
+          "phase": "first",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2238.53
+        },
+        {
+          "id": "clean-01",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 2331.958
+        },
+        {
+          "id": "clean-07",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 2045.078
+        },
+        {
+          "id": "clean-10",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 2116.44
+        },
+        {
+          "id": "clean-13",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1878.176
+        },
+        {
+          "id": "clean-25",
+          "phase": "first",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 2070.213
+        },
+        {
+          "id": "en-api-key-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2239.684
+        },
+        {
+          "id": "en-api-key-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2022.986
+        },
+        {
+          "id": "en-api-key-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 4142.617
+        },
+        {
+          "id": "en-jwt-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1856.69
+        },
+        {
+          "id": "en-jwt-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2224.091
+        },
+        {
+          "id": "en-jwt-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2492.535
+        },
+        {
+          "id": "en-token-1",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2193.733
+        },
+        {
+          "id": "en-token-3",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 1778.602
+        },
+        {
+          "id": "en-token-4",
+          "phase": "warm",
+          "label": "redact",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": true,
+          "ms": 2084.162
+        },
+        {
+          "id": "en-password-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 3.541
+        },
+        {
+          "id": "en-password-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.624
+        },
+        {
+          "id": "en-password-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.417
+        },
+        {
+          "id": "en-private-key-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 3.14
+        },
+        {
+          "id": "en-private-key-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 4.759
+        },
+        {
+          "id": "en-private-key-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "blocked",
+          "leaked": false,
+          "changed": false,
+          "ms": 2.916
+        },
+        {
+          "id": "en-custom-credential-1",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 1869.044
+        },
+        {
+          "id": "en-custom-credential-3",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2036.029
+        },
+        {
+          "id": "en-custom-credential-4",
+          "phase": "warm",
+          "label": "block",
+          "outcome": "leaked",
+          "leaked": true,
+          "changed": false,
+          "ms": 2054.259
+        },
+        {
+          "id": "clean-01",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1853.396
+        },
+        {
+          "id": "clean-07",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1887.017
+        },
+        {
+          "id": "clean-10",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1886.315
+        },
+        {
+          "id": "clean-13",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 2048.776
+        },
+        {
+          "id": "clean-25",
+          "phase": "warm",
+          "label": "preserve",
+          "outcome": "exact",
+          "leaked": false,
+          "changed": false,
+          "ms": 1941.665
+        }
+      ]
+    }
+  }
+}

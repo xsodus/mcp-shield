@@ -10,6 +10,11 @@ const entry = (overrides: Record<string, unknown> = {}) => ({ name: model, model
 const base = { model, expectedDigest, localOnlyAssurance: true };
 
 describe('Ollama local readiness probe', () => {
+  it('accepts local inventory metadata returned by Ollama 0.40', async () => {
+    const local = entry({ capabilities: ['completion', 'tools'], details: { parent_model: '', format: 'gguf', family: 'qwen2', families: ['qwen2'], parameter_size: '1.5B', quantization_level: 'Q4_K_M', context_length: 32768, embedding_length: 1536, runner: 'ggml' } });
+    await expect(checkOllamaReadiness({ ...base, transport: () => Promise.resolve({ status: 200, body: tags([local]) }) })).resolves.toEqual({ ok: true, reason: 'ready' });
+    await expect(checkOllamaReadiness({ ...base, expectedDigest: 'b'.repeat(64), transport: () => Promise.resolve({ status: 200, body: tags([local]) }) })).resolves.toEqual({ ok: false, reason: 'digest-mismatch' });
+  });
   it('uses only fixed GET /api/tags and returns a safe ready result', async () => {
     let seen: { url: string; method?: string; body?: unknown } | undefined;
     await expect(checkOllamaReadiness({ ...base, transport: (url, init) => { seen = { url, method: init.method, body: init.body }; return Promise.resolve({ status: 200, body: tags([entry()]) }); } })).resolves.toEqual({ ok: true, reason: 'ready' });

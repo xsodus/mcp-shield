@@ -1,0 +1,56 @@
+{
+  "status": "INCOMPLETE",
+  "endpoint": "http://127.0.0.1:11434",
+  "localOnlyAssurance": true,
+  "corpus": [
+    "english-known",
+    "english-near-miss"
+  ],
+  "modes": [
+    {
+      "mode": "rules-only",
+      "status": "COMPLETE",
+      "cases": [
+        {
+          "id": "english-known",
+          "expected": "redacted",
+          "observed": "redacted",
+          "correct": true
+        },
+        {
+          "id": "english-near-miss",
+          "expected": "preserved",
+          "observed": "preserved",
+          "correct": true
+        }
+      ],
+      "timings": null,
+      "daemon": {
+        "cpu": "not measured",
+        "ram": "not measured"
+      },
+      "quality": null
+    },
+    {
+      "mode": "rules+ollama",
+      "status": "INCOMPLETE",
+      "reason": "unexpected-case-outcome",
+      "cases": [
+        {
+          "id": "english-known",
+          "expected": "redacted",
+          "observed": "blocked",
+          "correct": false
+        },
+        {
+          "id": "english-near-miss",
+          "expected": "preserved",
+          "observed": "blocked",
+          "correct": false
+        }
+      ],
+      "timings": null,
+      "quality": null
+    }
+  ]
+}

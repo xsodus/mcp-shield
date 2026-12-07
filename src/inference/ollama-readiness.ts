@@ -11,6 +11,7 @@ const tagsSchema = z.strictObject({ models: z.array(z.strictObject({
   modified_at: z.string().min(1).max(128).optional(),
   size: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   digest: z.string().regex(digest),
+  capabilities: z.array(z.string().max(128)).max(128).optional(),
   details: z.strictObject({
     parent_model: z.string().max(128).optional(),
     format: z.literal('gguf'),
@@ -18,6 +19,9 @@ const tagsSchema = z.strictObject({ models: z.array(z.strictObject({
     families: z.array(z.string().min(1).max(128)).min(1).max(32).optional(),
     parameter_size: z.string().max(128).optional(),
     quantization_level: z.string().max(128).optional(),
+    context_length: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    embedding_length: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    runner: z.string().max(128).optional(),
   }),
 })).max(256) });
 

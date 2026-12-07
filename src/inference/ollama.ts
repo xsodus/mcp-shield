@@ -27,7 +27,7 @@ const chatResponseSchema = z.strictObject({
   done: z.literal(true),
   done_reason: z.literal('stop').optional(),
   total_duration: z.number().optional(), load_duration: z.number().optional(),
-  prompt_eval_count: z.number().optional(), prompt_eval_duration: z.number().optional(),
+  prompt_eval_count: z.number().optional(), prompt_eval_cached_count: z.number().int().nonnegative().optional(), prompt_eval_duration: z.number().optional(),
   eval_count: z.number().optional(), eval_duration: z.number().optional(),
 });
 
