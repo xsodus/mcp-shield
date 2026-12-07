@@ -17,6 +17,7 @@ const state = join(temp, 'state with spaces');
 for (const dir of [tarballs, install, profile, state, join(profile, 'AppData', 'Roaming'), join(profile, 'AppData', 'Local')]) mkdirSync(dir, { recursive: true });
 
 const env = {
+  ...process.env,
   PATH: process.env.PATH ?? '',
   USERPROFILE: profile,
   APPDATA: join(profile, 'AppData', 'Roaming'),
