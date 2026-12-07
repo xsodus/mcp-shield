@@ -32,8 +32,7 @@
     "manual:recovery-decision": "node tests/manual/recovery-decision.mjs",
     "check:worker-confinement": "node scripts/worker-confinement-preflight.mjs",
     "check:benchmark-evidence": "node benchmarks/synthetic-v1/evidence-contract.mjs benchmarks/synthetic-v1/evidence.sample.json",
-    "check:benchmark-wrapper": "node benchmarks/synthetic-v1/paired-wrapper.mjs",
-    "replay:targeted": "node scripts/targeted-diagnostic-replay.mjs"
+    "check:benchmark-wrapper": "node benchmarks/synthetic-v1/paired-wrapper.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -12,7 +12,10 @@ const model = 'qwen2.5:1.5b';
 const digest = '65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b';
 const raw = await readFile(new URL('./fixtures.json', import.meta.url));
 const all = JSON.parse(raw).fixtures;
-const corpus = all.filter(f => f.language === 'en' && !/[\u0e00-\u0e7f]/.test(JSON.stringify(f.response)));
+const targetedIds = ['en-jwt-4', 'en-api-key-4'];
+const targeted = process.argv.includes('--targeted');
+const corpus = targeted ? all.filter(f => targetedIds.includes(f.id)) : all.filter(f => f.language === 'en' && !/[\u0e00-\u0e7f]/.test(JSON.stringify(f.response)));
+if (targeted && (corpus.length !== targetedIds.length || new Set(corpus.map(f => f.id)).size !== targetedIds.length)) { console.error('Targeted fixture selection is not unique'); process.exit(2); }
 if (process.argv[2] === '--upstream') {
   for await (const line of createInterface({ input: process.stdin })) {
     const req = JSON.parse(line); if (req.method === 'notifications/initialized') continue;
@@ -23,7 +26,8 @@ if (process.argv[2] === '--upstream') {
   }
   process.exit(0);
 }
-if (process.argv[2] !== '--local-only' || !process.argv[3]) { console.error('Usage: node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only OUTPUT.json'); process.exit(2); }
+const outputPath = process.argv.find((arg, index) => index > 1 && !arg.startsWith('--'));
+if (process.argv[2] !== '--local-only' || !outputPath) { console.error('Usage: node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only [--targeted] OUTPUT.json'); process.exit(2); }
 const ready = await checkOllamaReadiness({model,expectedDigest:digest,localOnlyAssurance:true,timeoutMs:1500});
 if (!ready.ok) { console.error('Local readiness failed:', ready.reason); process.exit(1); }
 const percentile = (a,p) => { const s=[...a].sort((x,y)=>x-y); return s.length ? +s[Math.ceil(s.length*p)-1].toFixed(3) : null; };
@@ -65,5 +69,5 @@ for (const mode of ['rules-only','rules+ollama']) {
     modes[mode]={first:summarize('first'),warm:summarize('warm'),rows};
   } finally { if(child)child.kill();await rm(state,{recursive:true,force:true}); }
 }
-const report={status:'completed',model,digest,endpoint:'http://127.0.0.1:11434',localOnly:'operator assertion; daemon environment and OS egress not verified',fixtureSha256:createHash('sha256').update(raw).digest('hex'),fixtureSelection:'language=en and no Thai Unicode in response',selected:corpus.length,excludedEn:all.filter(f=>f.language==='en').length-corpus.length,phases:'first pass then same fixtures repeated in same wrapper; first is not verified cold',scoring:'sample-level: positive correctly protected only if exact expected result or blocked; blocked positives count TP regardless of expected action, negatives changed or blocked count FP; failures count FN for positives; leakage means any complete annotated secret released, not partial span leakage; precision/recall not span metrics',resources:'N/A; daemon and process-tree CPU/RAM not measured',modes};
-await writeFile(process.argv[3],JSON.stringify(report,null,2)+'\n');
+const report=targeted ? { version: 2, status: 'completed', model, digest, endpoint: 'http://127.0.0.1:11434', localOnly: 'operator assertion; daemon environment and OS egress not verified', fixtureSha256: createHash('sha256').update(raw).digest('hex'), fixtureSelection: targetedIds, selected: corpus.length, phases: 'first then repeat through the same built CLI/STDIO path; first is not verified cold', scoring: 'strict gold-action match only; operationalBlock records an observed whole-response block; cause is unknown without a private trusted diagnostic channel', modes: Object.fromEntries(Object.entries(modes).map(([name, value]) => [name, { first: value.first, warm: value.warm, rows: value.rows.map(row => ({ id: row.id, phase: row.phase, expectedAction: row.label, exactAction: row.outcome === 'exact', operationalBlock: row.outcome === 'blocked', cause: 'unknown' })) }])) } : {status:'completed',model,digest,endpoint:'http://127.0.0.1:11434',localOnly:'operator assertion; daemon environment and OS egress not verified',fixtureSha256:createHash('sha256').update(raw).digest('hex'),fixtureSelection:'language=en and no Thai Unicode in response',selected:corpus.length,excludedEn:all.filter(f=>f.language==='en').length-corpus.length,phases:'first pass then same fixtures repeated in same wrapper; first is not verified cold',scoring:'sample-level: positive correctly protected only if exact expected result or blocked; blocked positives count TP regardless of expected action, negatives changed or blocked count FP; failures count FN for positives; leakage means any complete annotated secret released, not partial span leakage; precision/recall not span metrics',resources:'N/A; daemon and process-tree CPU/RAM not measured',modes};
+await writeFile(outputPath,JSON.stringify(report,null,2)+'\n');
