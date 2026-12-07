@@ -202,7 +202,8 @@ export async function wrap(command: string, args: string[], state = new StateSto
           }
         } catch (error) {
           const reason = trustedInferenceReason(error);
-          if (reason && entry.method === 'tools/call' && typeof entry.id === 'number' && Number.isSafeInteger(entry.id) && entry.id > 0) {
+          if (reason && entry.method === 'tools/call' && entry.settings.mode === 'rules+ollama' && !entry.cancelled && !entry.controller.signal.aborted && entry.generation === generation && !failure &&
+              typeof entry.id === 'number' && Number.isSafeInteger(entry.id) && entry.id > 0) {
             try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason }); } catch { /* private diagnostics never affect blocking */ }
           }
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
