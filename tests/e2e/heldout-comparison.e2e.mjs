@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runCandidateArm } from '../../benchmarks/synthetic-v1/heldout-comparison.mjs';
+import { runCandidateArm, createRealCandidateClassifier, runRealComparison } from '../../benchmarks/synthetic-v1/heldout-comparison.mjs';
 import { expectedFixtureSha256 } from '../../benchmarks/synthetic-v1/heldout-v1/validate.mjs';
 
 test('candidate seam masks values and accepts a valid no-candidate request', async () => {
@@ -19,6 +19,30 @@ test('candidate seam masks values and accepts a valid no-candidate request', asy
   assert.equal(partial.output.result.content[0].text, '[REDACTED] betaVALUE2');
   const duplicate = await runCandidateArm('alphaVALUE1 betaVALUE2', request => ({ fieldId: request.fieldId, verdicts: [...request.candidateIds.map(candidateId => ({ candidateId, action: 'preserve' })), { candidateId: request.candidateIds[0], action: 'redact' }] }), 'field-duplicate');
   assert.equal(duplicate.action, 'blocked-by-error'); assert.equal(duplicate.failureKind, 'harness');
+});
+
+test('real candidate seam sends only masked context and maps strict spans', async () => {
+  let seen;
+  const classifier = createRealCandidateClassifier({ request: async (_model, fieldId, prompt) => {
+    seen = prompt;
+    const start = prompt.indexOf('candidate-1');
+    return { sourceId: fieldId, findings: [{ start, end: start + 'candidate-1'.length, type: 'credential', text: 'candidate-1' }] };
+  } });
+  const result = await runCandidateArm('alphaVALUE1 betaVALUE2', classifier, 'opaque-field');
+  assert.equal(seen.includes('alphaVALUE1'), false);
+  assert.equal(seen.includes('candidate-1'), true);
+  assert.equal(result.output.result.content[0].text, '[REDACTED] betaVALUE2');
+  const invalid = await runCandidateArm('alphaVALUE1', createRealCandidateClassifier({ request: async (_model, fieldId) => ({ sourceId: fieldId, findings: [{ start: 0, end: 99, type: 'credential', text: 'bad' }] }) }), 'bad');
+  assert.equal(invalid.action, 'blocked-by-error');
+});
+
+test('real comparison refuses unavailable readiness without metrics or model calls', async () => {
+  let calls = 0;
+  const report = await runRealComparison({ localOnly: true, readiness: async () => ({ ok: false, reason: 'probe-failed' }), candidateRequest: async () => { calls += 1; return []; } });
+  assert.equal(report.status, 'UNAVAILABLE');
+  assert.equal(report.metrics, null);
+  assert.equal(calls, 0);
+  assert.equal(report.model.realInference, false);
 });
 
 test('held-out comparison emits bounded hermetic aggregate report', async () => {
