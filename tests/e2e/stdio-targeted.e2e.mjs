@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 test('targeted STDIO corpus selects exactly the two gold IDs', async (t) => {
@@ -16,10 +20,24 @@ test('targeted STDIO corpus selects exactly the two gold IDs', async (t) => {
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`);
   assert.ok((await next()).result.tools.length > 0);
-  for (const [id, requestId] of [['en-jwt-4', 3], ['en-api-key-4', 4]]) {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId, method: 'tools/call', params: { arguments: { id }, name: 'fixture-text' } })}\n`);
+  for (const [id, requestId, name] of [['en-jwt-4', 3, 'fixture-text'], ['en-api-key-4', 4, 'fixture-structured']]) {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId, method: 'tools/call', params: { arguments: { id }, name } })}\n`);
     const response = await next();
     assert.equal(response.id, requestId);
     assert.ok(response.result);
   }
+});
+
+test('targeted runner rejects malformed argv and refuses overwrite before loopback', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mcp-targeted-'));
+  const output = join(dir, 'existing.json');
+  await writeFile(output, 'historical');
+  const duplicate = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
+  const reordered = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', output, '--targeted'], { encoding: 'utf8', timeout: 3000 });
+  const overwrite = spawnSync(process.execPath, ['benchmarks/synthetic-v1/ollama-english-stdio.mjs', '--local-only', '--targeted', output], { encoding: 'utf8', timeout: 3000 });
+  assert.equal(duplicate.status, 2);
+  assert.equal(reordered.status, 2);
+  assert.equal(overwrite.status, 2);
+  assert.equal(await readFile(output, 'utf8'), 'historical');
+  await rm(dir, { recursive: true, force: true });
 });
