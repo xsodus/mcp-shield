@@ -29,6 +29,10 @@ const env = {
 writeFileSync(env.npm_config_userconfig, '');
 const npm = 'npm.cmd';
 const launcher = join(install, 'node_modules', '.bin', 'mcp-shield.cmd');
+const diagnosticPath = join(repo, 'windows-smoke-diagnostic.txt');
+const mark = (stage) => writeFileSync(diagnosticPath, stage);
+mark('started');
+let failed = false;
 
 function run(command, args, options = {}) {
   const shell = command.endsWith('.cmd');
@@ -90,15 +94,19 @@ for await (const line of createInterface({ input: process.stdin })) {
 
 try {
   run(npm, ['pack', '--pack-destination', tarballs]);
+  mark('packed');
   const tarball = join(tarballs, `${name}-${version}.tgz`);
   run(npm, ['install', '--prefix', install, '--ignore-scripts', '--no-audit', '--no-fund', tarball]);
+  mark('installed');
   const installedEntry = join(install, 'node_modules', 'mcp-shield', 'dist', 'cli', 'index.js');
   assert.ok(existsSync(launcher));
   assert.ok(existsSync(installedEntry));
   assert.ok(!realpathSync(installedEntry).startsWith(repo));
   assert.match(readFileSync(launcher, 'utf8'), /mcp-shield[\\/]dist[\\/]cli[\\/]index\.js/);
   assert.match(runLauncher(['--help']).stdout, /Usage: mcp-shield/);
+  mark('help');
   run(process.execPath, [installedEntry, 'policy', 'use', 'rules-only']);
+  mark('policy');
 
   for (const [mode, expected] of [['benign', 'Benign synthetic content preserved.'], ['credential', 'Deployment note: api_key = [REDACTED].']]) {
     const child = spawn(process.execPath, [installedEntry, 'wrap', process.execPath, server], { cwd: temp, env: { ...env, MCP_FIXTURE_MODE: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -113,16 +121,19 @@ try {
       const call = await request(child, 'tools/call', { name: 'fixture', arguments: {} }, 3);
       assert.deepEqual(call.result, { content: [{ type: 'text', text: expected }] });
       assert.equal(stderr, '');
+      mark(`case-${mode}`);
     } finally {
       child.kill();
     }
   }
   console.log('PASS: Windows packed install launcher and Rules-only STDIO protocol smoke');
 } catch (error) {
+  failed = true;
   const detail = String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 2000);
   writeFileSync(join(repo, 'windows-smoke-diagnostic.txt'), detail);
   console.error(`::error title=Windows package smoke::${detail}`);
   throw error;
 } finally {
+  if (!failed) rmSync(diagnosticPath, { force: true });
   rmSync(temp, { recursive: true, force: true });
 }
