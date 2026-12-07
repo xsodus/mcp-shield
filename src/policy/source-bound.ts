@@ -1,5 +1,6 @@
 import { scanKnown } from '../scanner/known.js';
 import { applyFindings, type FindingWindow } from '../chunking/findings.js';
+import { trustedInferenceError } from '../inference/reasons.js';
 import { z } from 'zod';
 
 const findingType = z.enum(['token', 'api-key', 'jwt', 'password', 'private-key', 'credential']);
@@ -26,7 +27,7 @@ function safeBoundary(text: string, offset: number): boolean {
     !(offset > 0 && offset < text.length && /[\uD800-\uDBFF]/.test(text[offset - 1]) && /[\uDC00-\uDFFF]/.test(text[offset]));
 }
 
-function invalid(): never { throw new Error('Invalid source-bound model finding'); }
+function invalid(): never { throw trustedInferenceError('source-verification-mismatch', 'Invalid source-bound model finding'); }
 
 /**
  * Verify findings against one complete trusted decoded source field. Model offsets

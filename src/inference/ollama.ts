@@ -1,6 +1,7 @@
 import { request as nodeRequest, type ClientRequest, type IncomingMessage, type RequestOptions } from 'node:http';
 import { URL } from 'node:url';
 import { z } from 'zod';
+import { trustedInferenceError, trustedInferenceReason } from './reasons.js';
 
 export const OLLAMA_CHAT_URL = 'http://127.0.0.1:11434/api/chat';
 export const OLLAMA_TAGS_URL = 'http://127.0.0.1:11434/api/tags';
@@ -154,7 +155,7 @@ export async function requestTagsBody(options: OllamaOptions = {}): Promise<Uint
   if (options.signal?.aborted) throw new Error('Ollama request cancelled');
   const controller = new AbortController(); const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout; let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(new Error('deadline')); }, limits.timeoutMs); });
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama readiness request failed')); }, limits.timeoutMs); });
   const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
@@ -163,10 +164,11 @@ export async function requestTagsBody(options: OllamaOptions = {}): Promise<Uint
     });
     operation.catch(() => undefined);
     const result = await Promise.race([operation, timerPromise]);
-    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    if (performance.now() >= deadlineAt) throw trustedInferenceError('deadline', 'Ollama readiness request failed');
+    if (options.signal?.aborted) throw new Error('Ollama request expired');
     if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
     return result.body;
-  } catch { throw new Error('Ollama readiness request failed'); }
+  } catch (error) { throw trustedInferenceReason(error) ? error : new Error('Ollama readiness request failed'); }
   finally { clearTimeout(timer!); options.signal?.removeEventListener('abort', callerAbort); }
 }
 
@@ -187,7 +189,7 @@ export async function requestFindings(model: string, prompt: string, options: Ol
   const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout;
   let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(new Error('deadline')); }, limits.timeoutMs); });
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama request failed')); }, limits.timeoutMs); });
   const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
@@ -196,17 +198,23 @@ export async function requestFindings(model: string, prompt: string, options: Ol
     });
     operation.catch(() => undefined);
     const result = await Promise.race([operation, timerPromise]);
-    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    if (performance.now() >= deadlineAt) throw trustedInferenceError('deadline', 'Ollama request failed');
+    if (options.signal?.aborted) throw new Error('Ollama request expired');
     if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
-    const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
-    const findings = resultSchema.parse(JSON.parse(parsed.message.content)).findings;
-    for (const finding of findings) {
-      if (finding.end > prompt.length || finding.start >= finding.end) throw new Error('Ollama finding is out of bounds');
+    let findings;
+    try {
+      const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
+      findings = resultSchema.parse(JSON.parse(parsed.message.content)).findings;
     }
-    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    catch { throw trustedInferenceError('invalid-response', 'Ollama request failed'); }
+    for (const finding of findings) {
+      if (finding.end > prompt.length || finding.start >= finding.end) throw trustedInferenceError('source-verification-mismatch', 'Ollama request failed');
+    }
+    if (performance.now() >= deadlineAt) throw trustedInferenceError('deadline', 'Ollama request failed');
+    if (options.signal?.aborted) throw new Error('Ollama request expired');
     return findings;
-  } catch {
-    throw new Error('Ollama request failed');
+  } catch (error) {
+    throw trustedInferenceReason(error) ? error : new Error('Ollama request failed');
   } finally {
     clearTimeout(timer!);
     options.signal?.removeEventListener('abort', callerAbort);
@@ -232,7 +240,7 @@ export async function requestBoundFindings(model: string, sourceId: string, sour
   if (options.signal?.aborted) throw new Error('Ollama request cancelled');
   const controller = new AbortController(); const deadlineAt = performance.now() + limits.timeoutMs;
   let timer: NodeJS.Timeout; let cancelReject: ((error: Error) => void) | undefined;
-  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(new Error('deadline')); }, limits.timeoutMs); });
+  const timerPromise = new Promise<never>((_, reject) => { cancelReject = reject; timer = setTimeout(() => { controller.abort(); reject(trustedInferenceError('deadline', 'Ollama request failed')); }, limits.timeoutMs); });
   const callerAbort = () => { controller.abort(); cancelReject?.(new Error('cancelled')); };
   options.signal?.addEventListener('abort', callerAbort, { once: true });
   try {
@@ -241,12 +249,17 @@ export async function requestBoundFindings(model: string, sourceId: string, sour
     });
     operation.catch(() => undefined);
     const result = await Promise.race([operation, timerPromise]);
-    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    if (performance.now() >= deadlineAt) throw trustedInferenceError('deadline', 'Ollama request failed');
+    if (options.signal?.aborted) throw new Error('Ollama request expired');
     if (result.status < 200 || result.status >= 300 || result.body.byteLength > limits.maxResponseBytes) throw new Error('Ollama response unavailable');
-    const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
-    const structured = boundResultSchema.parse(JSON.parse(parsed.message.content));
-    if (performance.now() >= deadlineAt || options.signal?.aborted) throw new Error('Ollama request expired');
+    let structured;
+    try {
+      const parsed = chatResponseSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(result.body)));
+      structured = boundResultSchema.parse(JSON.parse(parsed.message.content));
+    } catch { throw trustedInferenceError('invalid-response', 'Ollama request failed'); }
+    if (performance.now() >= deadlineAt) throw trustedInferenceError('deadline', 'Ollama request failed');
+    if (options.signal?.aborted) throw new Error('Ollama request expired');
     return structured;
-  } catch { throw new Error('Ollama request failed'); }
+  } catch (error) { throw trustedInferenceReason(error) ? error : new Error('Ollama request failed'); }
   finally { clearTimeout(timer!); options.signal?.removeEventListener('abort', callerAbort); }
 }
