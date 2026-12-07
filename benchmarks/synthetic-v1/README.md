@@ -49,3 +49,19 @@ After `npm run build`, `node benchmarks/synthetic-v1/paired-wrapper.mjs [OUTPUT.
 
 After `npm run build`, an operator with the pinned local Ollama model may run `node benchmarks/synthetic-v1/ollama-english-stdio.mjs --local-only --targeted OUTPUT.json`. Targeted mode selects exactly `en-jwt-4` and `en-api-key-4`, validates unique corpus selection, and sends both modes through the existing built CLI/STDIO path for first and repeat passes. Output contains only fixed IDs and outcomes: strict gold-action match, observed operational block, and `cause: "unknown"` because no private causal channel is inferred. It does not report detection precision/recall. The normal command and its historical output remain unchanged. No daemon, model, Slack, or live data is used by CI.
 Shutdown is best-effort and bounded; the runner does not independently attest a close acknowledgment.
+
+## Opt-in private reason replay
+
+The repository-only `private-replay-reasons.mjs` bootstrap is a separate operator
+diagnostic, not a published CLI command. After `npm run build`, run
+`node benchmarks/synthetic-v1/private-replay-reasons.mjs --local-only OUTPUT.json`
+with a fresh exclusive output path. It runs only `en-jwt-4` and `en-api-key-4`
+through the built `wrap()` path and a fixed in-process transport. With explicit
+opt-in it receives a nonce-validated fixed-enum reason over a private parent-child
+IPC channel; the synthetic upstream has no IPC channel. The report contains only
+fixture IDs, phase, action, and one of the trusted enum reasons or `unknown`.
+Missing, malformed, duplicate, late, unmatched, or callback-failure messages are
+treated as `unknown`; callback failures cannot change the generic blocked response.
+The default application CLI, MCP JSON-RPC, stdout/stderr, audit/config, and network
+behavior are unchanged. This is diagnostic recurrence evidence only, not a causal
+production report or a model-quality measurement.
