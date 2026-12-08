@@ -9,6 +9,7 @@ test('opt-in private replay reports only trusted reasons for blocked synthetic g
     { id: 'en-jwt-4', cause: 'invalid-response', operationalBlock: true },
     { id: 'en-api-key-4', cause: 'source-verification-mismatch', operationalBlock: true },
   ]);
+  assert.equal(report.modes['rules+ollama'].rows[1].causeDetail, 'text-mismatch');
   for (const row of report.modes['rules+ollama'].rows) assert.equal(Object.hasOwn(row, 'requestId'), false);
 });
 

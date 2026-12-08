@@ -5,9 +5,9 @@ import type { Settings } from '../storage/state.js';
 import { StateError, StateStore } from '../storage/state.js';
 import { acceptedFrames, frameDeadlineExpired, waitForBackpressure } from './frames.js';
 import type { OllamaTransport } from '../inference/ollama.js';
-import { trustedInferenceReason, type InferenceReason } from '../inference/reasons.js';
+import { trustedInferenceReason, trustedInferenceDetail, type InferenceReason, type InferenceDetail } from '../inference/reasons.js';
 
-type InferenceReasonEvent = { requestId: number; method: 'tools/call'; reason: InferenceReason };
+type InferenceReasonEvent = { requestId: number; method: 'tools/call'; reason: InferenceReason; detail?: InferenceDetail };
 type InternalRuntime = {
   ollamaTransport?: OllamaTransport;
   inferenceReasonSink?: (event: InferenceReasonEvent) => void;
@@ -171,10 +171,11 @@ export async function wrap(command: string, args: string[], state = new StateSto
         pending.delete(key);
         continue;
       }
-      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }> => {
+      const compute = async (): Promise<{ outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason; detail?: InferenceDetail }> => {
         let outgoing: unknown;
         let nextCatalog: Map<string, OutputSchema | undefined> | undefined;
         let reason: InferenceReason | undefined;
+        let detail: InferenceDetail | undefined;
         try {
           if (entry.generation !== generation || (entry.method === 'tools/call' && !entry.eligible)) throw new Error('Stale discovery');
           const discovered = new Map<string, OutputSchema | undefined>();
@@ -203,11 +204,12 @@ export async function wrap(command: string, args: string[], state = new StateSto
           }
         } catch (error) {
           reason = trustedInferenceReason(error);
+          detail = trustedInferenceDetail(error);
           outgoing = { jsonrpc: '2.0', id: entry.id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } };
         }
-        return { outgoing, nextCatalog, reason };
+        return { outgoing, nextCatalog, reason, detail };
       };
-      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason }, outputReady = true): void => {
+      const release = (current: Settings, computed: { outgoing: unknown; nextCatalog?: Map<string, OutputSchema | undefined>; reason?: InferenceReason; detail?: InferenceDetail }, outputReady = true): void => {
         let outgoing = computed.outgoing;
         let nextCatalog = computed.nextCatalog;
         let reason = computed.reason;
@@ -240,7 +242,7 @@ export async function wrap(command: string, args: string[], state = new StateSto
         process.stdout.write(encoded);
         if (reason && entry.method === 'tools/call' && entry.settings.mode === 'rules+ollama' && typeof entry.id === 'number' &&
             Number.isSafeInteger(entry.id) && entry.id > 0 && !entry.cancelled && !entry.controller.signal.aborted && entry.generation === generation && !failure) {
-          try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason }); } catch { /* diagnostics never affect the wrapped path */ }
+          try { runtime.inferenceReasonSink?.({ requestId: entry.id, method: 'tools/call', reason, ...(computed.detail ? { detail: computed.detail } : {}) }); } catch { /* diagnostics never affect the wrapped path */ }
         }
       };
       const computed = await compute();

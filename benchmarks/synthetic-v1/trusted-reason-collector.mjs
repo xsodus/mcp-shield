@@ -1,4 +1,5 @@
 const REASONS = new Set(['deadline', 'invalid-response', 'source-verification-mismatch']);
+const DETAILS = new Set(['source-id-mismatch', 'invalid-span', 'text-mismatch', 'overlapping-spans']);
 const BLOCK_MESSAGE = 'Response blocked by MCP Shield.';
 
 const isPlainRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -44,7 +45,9 @@ export function createTrustedReasonCollector({ nonce, maxMessages = 128, maxMess
       if (observed > maxMessages) { poison(); return; }
       if (!active || !isPlainRecord(message) || Object.keys(message).length !== 3 ||
           message.kind !== 'mcp-shield-inference-reason' || message.nonce !== nonce || !isPlainRecord(message.event) ||
-          Object.keys(message.event).length !== 3 || message.event.method !== 'tools/call' ||
+          (Object.keys(message.event).length !== 3 && Object.keys(message.event).length !== 4) ||
+          Object.keys(message.event).some(key => !['requestId', 'method', 'reason', 'detail'].includes(key)) ||
+          (Object.hasOwn(message.event, 'detail') && (message.event.reason !== 'source-verification-mismatch' || !DETAILS.has(message.event.detail))) || message.event.method !== 'tools/call' ||
           !Number.isSafeInteger(message.event.requestId) || message.event.requestId <= 0 ||
           !REASONS.has(message.event.reason) || message.event.requestId !== active.requestId || active.event) {
         poison();
@@ -54,7 +57,7 @@ export function createTrustedReasonCollector({ nonce, maxMessages = 128, maxMess
       try { size = Buffer.byteLength(JSON.stringify(message), 'utf8'); } catch { poison(); return; }
       if (size > maxMessageBytes) { poison(); return; }
       // Only the validated tuple is retained; the received message is never stored.
-      active = Object.freeze({ ...active, event: Object.freeze({ requestId: active.requestId, fixtureId: active.fixtureId, phase: active.phase, reason: message.event.reason }) });
+      active = Object.freeze({ ...active, event: Object.freeze({ requestId: active.requestId, fixtureId: active.fixtureId, phase: active.phase, reason: message.event.reason, ...(message.event.detail ? { detail: message.event.detail } : {}) }) });
     },
     completeResponse(response) {
       if (closed || poisoned || !active) {
