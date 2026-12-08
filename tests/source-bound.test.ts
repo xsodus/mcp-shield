@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { verifySourceBoundFindings } from '../src/policy/source-bound.js';
-import { trustedInferenceReason } from '../src/inference/reasons.js';
+import { trustedInferenceDetail, trustedInferenceReason } from '../src/inference/reasons.js';
 
 const source = (text: string, start = 0, end = text.length) => ({ sourceId: 'field-1', path: '/content/0/text', text, start, end });
 const finding = (sourceText: string, needle: string, type = 'token') => {
@@ -91,6 +91,19 @@ describe('source-bound model findings', () => {
       textMismatch = error;
     }
     expect(trustedInferenceReason(textMismatch)).toBe('source-verification-mismatch');
+  });
+
+  it.each([
+    ['source-id-mismatch', { sourceId: 'other', findings: [] }],
+    ['invalid-span', { sourceId: 'field-1', findings: [{ start: 0, end: 99, type: 'token', text: 'x' }] }],
+    ['text-mismatch', { sourceId: 'field-1', findings: [{ start: 0, end: 1, type: 'token', text: 'x' }] }],
+    ['overlapping-spans', { sourceId: 'field-1', findings: [{ start: 0, end: 3, type: 'token', text: 'saf' }, { start: 2, end: 5, type: 'token', text: 'fe ' }] }],
+  ])('reports %s without releasing the source', (detail, response) => {
+    let thrown: unknown;
+    try { verifySourceBoundFindings(source('safe value'), response); } catch (error) { thrown = error; }
+    expect(trustedInferenceReason(thrown)).toBe('source-verification-mismatch');
+    expect(trustedInferenceDetail(thrown)).toBe(detail);
+    expect(thrown).toMatchObject({ message: 'Invalid source-bound model finding' });
   });
 
   it('rejects surrogate-splitting and ambiguous overlaps but blocks credential findings', () => {

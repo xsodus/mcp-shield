@@ -38,6 +38,25 @@ test('trusted reason projection observes distinct owned reasons without fixture 
   assert.deepEqual(projected.rows.map(row => row.cause), ['invalid-response', 'source-verification-mismatch']);
 });
 
+test('ambiguous fixture-phase associations do not attribute trusted reasons', () => {
+  const row = { id: 'fixture', phase: 'first', label: 'redact', outcome: 'blocked' };
+  const event = { requestId: 3, fixtureId: 'fixture', phase: 'first', reason: 'deadline' };
+  assert.deepEqual(applyTrustedReasons([row], { reasons: [event, { ...event, requestId: 4, reason: 'invalid-response' }] }).map(r => r.cause), ['unknown']);
+  assert.deepEqual(applyTrustedReasons([row, { ...row }], { reasons: [event] }).map(r => r.cause), ['unknown', 'unknown']);
+});
+
+test('only the current validated mismatch can supply cause detail', () => {
+  const row = { id: 'fixture', phase: 'first', label: 'redact', outcome: 'blocked', causeDetail: 'raw sensitive text' };
+  const event = { requestId: 3, fixtureId: 'fixture', phase: 'first', reason: 'deadline' };
+  for (const receipt of [null, { poisoned: true, reasons: [] }, { reasons: [] }, { reasons: [event] }]) {
+    const [result] = projectTargetedMode({ rows: applyTrustedReasons([row], receipt) }).rows;
+    assert.equal(Object.hasOwn(result, 'causeDetail'), false);
+    assert.doesNotMatch(JSON.stringify(result), /raw sensitive text/);
+  }
+  const [mismatch] = applyTrustedReasons([row], { reasons: [{ ...event, reason: 'source-verification-mismatch', detail: 'text-mismatch' }] });
+  assert.equal(mismatch.causeDetail, 'text-mismatch');
+});
+
 test('trusted reason collector is temporal and conservative', () => {
   const blocked = id => ({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Response blocked by MCP Shield.' } });
   const event = (nonce, requestId, reason = 'deadline') => ({ kind: 'mcp-shield-inference-reason', nonce, event: { requestId, method: 'tools/call', reason } });

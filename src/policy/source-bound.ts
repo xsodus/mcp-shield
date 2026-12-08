@@ -1,6 +1,6 @@
 import { scanKnown } from '../scanner/known.js';
 import { applyFindings, type FindingWindow } from '../chunking/findings.js';
-import { trustedInferenceError } from '../inference/reasons.js';
+import { trustedInferenceError, type InferenceDetail } from '../inference/reasons.js';
 import { z } from 'zod';
 
 const findingType = z.enum(['token', 'api-key', 'jwt', 'password', 'private-key', 'credential']);
@@ -31,7 +31,7 @@ const INVALID_MESSAGE = 'Invalid source-bound model finding';
 
 function invalidLocal(): never { throw new Error(INVALID_MESSAGE); }
 function invalidResponse(): never { throw trustedInferenceError('invalid-response', INVALID_MESSAGE); }
-function invalidClaim(): never { throw trustedInferenceError('source-verification-mismatch', INVALID_MESSAGE); }
+function invalidClaim(detail: InferenceDetail): never { throw trustedInferenceError('source-verification-mismatch', INVALID_MESSAGE, detail); }
 
 /**
  * Verify findings against one complete trusted decoded source field. Model offsets
@@ -46,14 +46,14 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
       !safeBoundary(source.text, source.end) || source.start >= source.end || source.end - source.start > 1_048_576) invalidLocal();
   const parsed = modelResponse.safeParse(raw);
   if (!parsed.success) invalidResponse();
-  if (parsed.data.sourceId !== source.sourceId) invalidClaim();
+  if (parsed.data.sourceId !== source.sourceId) invalidClaim('source-id-mismatch');
   const windowText = source.text.slice(source.start, source.end);
   const seen = new Set<string>();
   const converted = parsed.data.findings.map((finding) => {
-    if (!safeBoundary(windowText, finding.start) || !safeBoundary(windowText, finding.end) || finding.start >= finding.end) invalidClaim();
+    if (!safeBoundary(windowText, finding.start) || !safeBoundary(windowText, finding.end) || finding.start >= finding.end) invalidClaim('invalid-span');
     const absoluteStart = source.start + finding.start;
     const absoluteEnd = source.start + finding.end;
-    if (source.text.slice(absoluteStart, absoluteEnd) !== finding.text) invalidClaim();
+    if (source.text.slice(absoluteStart, absoluteEnd) !== finding.text) invalidClaim('text-mismatch');
     const key = `${absoluteStart}:${absoluteEnd}:${finding.type}`;
     if (seen.has(key)) return undefined;
     seen.add(key);
@@ -62,7 +62,7 @@ export function verifySourceBoundFindings(source: TrustedSourceWindow, raw: unkn
   const sorted = [...converted].sort((a, b) => a.start - b.start || a.end - b.end);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].start < sorted[i - 1].end &&
-        (sorted[i].start !== sorted[i - 1].start || sorted[i].end !== sorted[i - 1].end)) invalidClaim();
+        (sorted[i].start !== sorted[i - 1].start || sorted[i].end !== sorted[i - 1].end)) invalidClaim('overlapping-spans');
   }
   let deterministicMatches;
   try { deterministicMatches = scanKnown(windowText); }
