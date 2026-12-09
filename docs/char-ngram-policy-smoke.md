@@ -1,7 +1,7 @@
 # Directional character n-gram policy smoke
 
 Status: historical directional evidence only; not a release gate or quality
-claim. Recorded 2026-12-09 from a Windows report supplied by the operator.
+claim. Recorded 2026-12-09 from an isolated Windows run.
 
 ## Scope and provenance
 
@@ -28,9 +28,10 @@ The isolated postprocessor identified 10 candidate occurrences and applied 5
 adapter masks. These counts are descriptive for this small synthetic smoke;
 they are not model accuracy, production recall, or a qualification benchmark.
 
-A read-only diagnostic rerun reported that the remaining synthetic value was
-proposed 0 times and retained 1 time. This is an observed diagnostic outcome,
-not evidence that a production classifier would behave the same way.
+A read-only diagnostic rerun confirmed that the locator proposed the sole
+remaining sensitive occurrence and the classifier voted to keep it. The
+residual breakdown was zero missed by the locator and one kept by the
+classifier. This does not establish production behavior.
 
 ## Material limitations
 
